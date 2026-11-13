@@ -136,7 +136,6 @@ function setup_props()
     # prevents "connecting to camera service" spam
     props_echo "config.disable_cameraservice=true"
     props_echo "config.disable_otadexopt=true"
-    props_echo "config.disable_systemtextclassifier=true"
     props_echo "config.disable_networktime=true"
 
     # Disable boot animation
