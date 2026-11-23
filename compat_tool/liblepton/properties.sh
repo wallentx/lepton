@@ -142,8 +142,9 @@ function setup_props()
     props_echo "debug.sf.nobootanimation=1"
 
     props_echo "waydroid.host.user=$(id -u -n)"
-    props_echo "waydroid.host.uid=1000"
-    props_echo "waydroid.host.gid=1000"
+    # In Lepton $USER:$GROUP is mapped to 0:0 since we run in a unprivileged "single-user" mode.
+    props_echo "waydroid.host.uid=0"
+    props_echo "waydroid.host.gid=0"
     props_echo "waydroid.xdg_runtime_dir=/waydroid/xdg"
     props_echo "waydroid.pulse_runtime_path=/waydroid/xdg/pulse"
     props_echo "waydroid.stub_sensors_hal=1"

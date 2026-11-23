@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
--include device/waydroid/waydroid/BoardConfig.mk
+-include device/valve/lepton/BoardConfig.mk
 
 # Architecture
 TARGET_ARCH := arm64

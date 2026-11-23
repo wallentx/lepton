@@ -14,9 +14,9 @@
 # limitations under the License.
 #
 
-BOARD_VENDOR := waydroid
+BOARD_VENDOR := valve
 
-DEVICE_PATH := device/waydroid/waydroid
+DEVICE_PATH := device/valve/lepton
 
 # Binder
 TARGET_USES_64_BIT_BINDER := true
