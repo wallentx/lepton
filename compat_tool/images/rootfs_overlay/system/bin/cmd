@@ -94,7 +94,7 @@ if [ "$?" = "0" ] && [ "$1" = "package" ] && { [ "$2" = "install" ] || [ "$2" = 
                 head -n 1 | \
                 awk '{print $3}'
         )"
-        setprop letpon.active_app_id "${APP_ID}"
+        setprop lepton.active_app_id "${APP_ID}"
     fi
 
     if [[ -z "${APP_ID}" ]]; then

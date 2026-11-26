@@ -20,8 +20,10 @@
 * Various other environment variables like ```SteamAppId```, ```STEAM_COMPAT_DATA_PATH```, etc. are used to configure the launch of a game via steam.
 * Even more environment variables like, ```EnableFrameEndMarkers```, ```DisableTimelineSemaphoreWait```, ```HTTP_PROXY``` etc. are passed through to the container/app.
 
-# Marker files:
-* ```lepton-show-flatscreen``` inside the application depot can be used to configure an application for 2D launch mode.
-
 Enviroment variables of the form:
 ```LEPTON_ENV_VARNAME=vale``` are passed through to the app as ```VARNAME=value```.
+
+# Windows:
+Lepton always connects to the wayland display, but only shows a window once the app (the package in the ```lepton.active_app_id``` property) draws one itself.
+That window shows the app's windows, along with whatever Android draws on top of them. Splash screens and the rest of the Android UI are never shown,
+so apps that don't display anything (such as VR apps) never get a window. The ```dev``` container shows the whole Android UI instead.
