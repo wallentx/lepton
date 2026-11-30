@@ -1,0 +1,138 @@
+From 5565c5214733361c0c86f348eb40633b12019c84 Mon Sep 17 00:00:00 2001
+From: jingjiezhuang <jingjie.zhuang@igg.com>
+Date: Tue, 19 Apr 2022 18:42:12 +0800
+Subject: [PATCH 1/1] clipboard: Talk with waydroid host service to get
+ clipboard synchronized
+
+Change-Id: Ie2b2c1e99d2bd2c05cc575fc98ceb8713e71a6aa
+---
+ Android.bp                                    |  1 +
+ services/core/Android.bp                      |  1 +
+ .../server/clipboard/ClipboardService.java    | 52 +++++++++++++++++++
+ 3 files changed, 54 insertions(+)
+
+diff --git a/Android.bp b/Android.bp
+index 13a3059a3897..403ff9c5264a 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -394,6 +394,7 @@ java_library {
+ 
+         "vendor.waydroid.window-V1.0-java",
+         "vendor.waydroid.window-V1.1-java",
++        "vendor.waydroid.clipboard-V1.0-java",
+     ],
+     sdk_version: "core_platform",
+     installable: false,
+diff --git a/services/core/Android.bp b/services/core/Android.bp
+index 9ca4c76d97dd..f8041db13af5 100644
+--- a/services/core/Android.bp
++++ b/services/core/Android.bp
+@@ -143,6 +143,7 @@ java_library_static {
+         "SurfaceFlingerProperties",
+         "vendor.lineage.biometrics.fingerprint.inscreen-V1.0-java",
+         "vendor.waydroid.window-V1.2-java",
++        "vendor.waydroid.clipboard-V1.0-java",
+     ],
+ }
+ 
+diff --git a/services/core/java/com/android/server/clipboard/ClipboardService.java b/services/core/java/com/android/server/clipboard/ClipboardService.java
+index ed3a223b5dd7..a7257cd8ac2e 100644
+--- a/services/core/java/com/android/server/clipboard/ClipboardService.java
++++ b/services/core/java/com/android/server/clipboard/ClipboardService.java
+@@ -68,6 +68,8 @@ import java.io.RandomAccessFile;
+ import java.util.HashSet;
+ import java.util.List;
+ 
++import vendor.waydroid.clipboard.V1_0.IWaydroidClipboard;
++
+ // The following class is Android Emulator specific. It is used to read and
+ // write contents of the host system's clipboard.
+ class HostClipboardMonitor implements Runnable {
+@@ -172,6 +174,7 @@ public class ClipboardService extends SystemService {
+     private final IBinder mPermissionOwner;
+     private HostClipboardMonitor mHostClipboardMonitor = null;
+     private Thread mHostMonitorThread = null;
++    private IWaydroidClipboard mWaydroidClipboard = null;
+ 
+     private final SparseArray<PerUserClipboard> mClipboards = new SparseArray<>();
+ 
+@@ -210,6 +213,13 @@ public class ClipboardService extends SystemService {
+             mHostMonitorThread = new Thread(mHostClipboardMonitor);
+             mHostMonitorThread.start();
+         }
++        try {
++            mWaydroidClipboard = IWaydroidClipboard.getService(false);
++        } catch (RemoteException | java.util.NoSuchElementException e) {
++            Slog.e("waydroidclipboard", "Exception: ", e);
++        }
++        Slog.i("waydroidclipboard", "Waydroid clipboard HAL "
++                + (mWaydroidClipboard != null ? "connected" : "NOT available"));
+     }
+ 
+     @Override
+@@ -389,6 +399,23 @@ public class ClipboardService extends SystemService {
+                     return null;
+                 }
+                 addActiveOwnerLocked(intendingUid, pkg);
++                try {
++                    if (mWaydroidClipboard != null) {
++                        String waydroidPaste = mWaydroidClipboard.getClipboardData();
++                        Slog.i("waydroidclipboard", "getPrimaryClip: " + waydroidPaste.length()
++                                + " chars from host for " + pkg);
++                        // Keep Android's own clip when the host has nothing to offer
++                        if (!waydroidPaste.isEmpty()) {
++                            ClipData clip =
++                                new ClipData("host clipboard",
++                                             new String[]{"text/plain"},
++                                             new ClipData.Item(waydroidPaste));
++                            return clip;
++                        }
++                    }
++                } catch (RemoteException e) {
++                    Slog.e("waydroidclipboard", "Exception: ", e);
++                }
+                 return getClipboard(intendingUserId).primaryClip;
+             }
+         }
+@@ -420,6 +447,16 @@ public class ClipboardService extends SystemService {
+                         || isDeviceLocked(intendingUserId)) {
+                     return false;
+                 }
++                try {
++                    if (mWaydroidClipboard != null) {
++                        String waydroidPaste = mWaydroidClipboard.getClipboardData();
++                        if (!waydroidPaste.isEmpty()) {
++                            return true;
++                        }
++                    }
++                } catch (RemoteException e) {
++                    Slog.e("waydroidclipboard", "Exception: ", e);
++                }
+                 return getClipboard(intendingUserId).primaryClip != null;
+             }
+         }
+@@ -515,6 +552,21 @@ public class ClipboardService extends SystemService {
+                 }
+             }
+         }
++        if (mWaydroidClipboard == null) {
++            Slog.w("waydroidclipboard", "setPrimaryClip: no Waydroid clipboard HAL");
++        }
++        try {
++            if (mWaydroidClipboard != null && clip != null && clip.getItemCount() > 0) {
++                final CharSequence text = clip.getItemAt(0).getText();
++                if (text != null) {
++                    Slog.i("waydroidclipboard", "setPrimaryClip: sending " + text.length()
++                            + " chars to host");
++                    mWaydroidClipboard.sendClipboardData(text.toString());
++                }
++            }
++        } catch (RemoteException e) {
++            Slog.e("waydroidclipboard", "Exception: ", e);
++        }
+ 
+         // Update this user
+         final int userId = UserHandle.getUserId(uid);
+-- 
+2.56.0
+

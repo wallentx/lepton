@@ -1,4 +1,4 @@
-From 30ab5f1bde5f17513f1785a1c88aca07c6dba3c6 Mon Sep 17 00:00:00 2001
+From 222f2421f9afb6fa549f9304c02f05de5d0c3981 Mon Sep 17 00:00:00 2001
 From: Elliot Saba <sabae@valvesoftware.com>
 Date: Mon, 20 Jan 2025 11:36:58 -0800
 Subject: [PATCH 1/1] lepton: disable many more services
@@ -7,14 +7,14 @@ These are all tested to be unnecessary when running our games
 
 Change-Id: I68cda0a14f72320e2caaa774f889c6d4442dde63
 ---
- .../java/com/android/server/SystemServer.java | 68 ++++++++++++++++++-
- 1 file changed, 65 insertions(+), 3 deletions(-)
+ .../java/com/android/server/SystemServer.java | 64 ++++++++++++++++++-
+ 1 file changed, 61 insertions(+), 3 deletions(-)
 
 diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
-index 1291e3fe7075..586e25db18f9 100644
+index 1291e3fe707..b8d9d38f5b0 100644
 --- a/services/java/com/android/server/SystemServer.java
 +++ b/services/java/com/android/server/SystemServer.java
-@@ -1059,6 +1061,8 @@ public final class SystemServer {
+@@ -1059,6 +1059,8 @@ public final class SystemServer {
          boolean enableVrService = context.getPackageManager().hasSystemFeature(
                  PackageManager.FEATURE_VR_MODE_HIGH_PERFORMANCE);
  
@@ -23,7 +23,7 @@ index 1291e3fe7075..586e25db18f9 100644
          // For debugging RescueParty
          if (Build.IS_DEBUGGABLE && SystemProperties.getBoolean("debug.crash_system", false)) {
              throw new RuntimeException();
-@@ -1074,6 +1078,7 @@ public final class SystemServer {
+@@ -1074,6 +1076,7 @@ public final class SystemServer {
              // from the zygote. In the event that it takes too long, the webview
              // RELRO process will block, but it will do so without holding any locks.
              mZygotePreload = SystemServerInitThreadPool.submit(() -> {
@@ -31,7 +31,7 @@ index 1291e3fe7075..586e25db18f9 100644
                  try {
                      Slog.i(TAG, SECONDARY_ZYGOTE_PRELOAD);
                      TimingsTraceAndSlog traceLog = TimingsTraceAndSlog.newAsyncLog();
-@@ -1085,6 +1090,7 @@ public final class SystemServer {
+@@ -1085,6 +1088,7 @@ public final class SystemServer {
                  } catch (Exception ex) {
                      Slog.e(TAG, "Exception preloading default resources", ex);
                  }
@@ -39,7 +39,7 @@ index 1291e3fe7075..586e25db18f9 100644
              }, SECONDARY_ZYGOTE_PRELOAD);
  
              t.traceBegin("StartKeyAttestationApplicationIdProviderService");
-@@ -1138,22 +1144,26 @@ public final class SystemServer {
+@@ -1138,22 +1142,26 @@ public final class SystemServer {
              mSystemServiceManager.startService(DropBoxManagerService.class);
              t.traceEnd();
  
@@ -66,7 +66,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartAlarmManagerService");
              mSystemServiceManager.startService(new AlarmManagerService(context));
-@@ -1193,11 +1203,13 @@ public final class SystemServer {
+@@ -1193,11 +1201,13 @@ public final class SystemServer {
                  traceLog.traceEnd();
              }, START_HIDL_SERVICES);
  
@@ -80,7 +80,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartInputManager");
              inputManager.setWindowManagerCallbacks(wm.getInputManagerCallback());
-@@ -1284,6 +1296,7 @@ public final class SystemServer {
+@@ -1284,6 +1294,7 @@ public final class SystemServer {
              }
              t.traceEnd();
  
@@ -88,7 +88,7 @@ index 1291e3fe7075..586e25db18f9 100644
              t.traceBegin("StartAccessibilityManagerService");
              try {
                  mSystemServiceManager.startService(ACCESSIBILITY_MANAGER_SERVICE_CLASS);
-@@ -1291,6 +1304,7 @@ public final class SystemServer {
+@@ -1291,6 +1302,7 @@ public final class SystemServer {
                  reportWtf("starting Accessibility Manager", e);
              }
              t.traceEnd();
@@ -96,7 +96,7 @@ index 1291e3fe7075..586e25db18f9 100644
          }
  
          t.traceBegin("MakeDisplayReady");
-@@ -1333,6 +1347,7 @@ public final class SystemServer {
+@@ -1333,6 +1345,7 @@ public final class SystemServer {
          mSystemServiceManager.startService(UiModeManagerService.class);
          t.traceEnd();
  
@@ -104,7 +104,7 @@ index 1291e3fe7075..586e25db18f9 100644
          if (!mOnlyCore) {
              t.traceBegin("UpdatePackagesIfNeeded");
              try {
-@@ -1353,6 +1368,7 @@ public final class SystemServer {
+@@ -1353,6 +1366,7 @@ public final class SystemServer {
              reportWtf("performing fstrim", e);
          }
          t.traceEnd();
@@ -112,7 +112,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
          if (mFactoryTestMode != FactoryTest.FACTORY_TEST_LOW_LEVEL) {
              t.traceBegin("StartLockSettingsService");
-@@ -1365,6 +1381,7 @@ public final class SystemServer {
+@@ -1365,6 +1379,7 @@ public final class SystemServer {
              }
              t.traceEnd();
  
@@ -120,7 +120,7 @@ index 1291e3fe7075..586e25db18f9 100644
              final boolean hasPdb = !SystemProperties.get(PERSISTENT_DATA_BLOCK_PROP).equals("");
              final boolean hasGsi = SystemProperties.getInt(GSI_RUNNING_PROP, 0) > 0;
              if (hasPdb && !hasGsi) {
-@@ -1383,6 +1400,7 @@ public final class SystemServer {
+@@ -1383,6 +1398,7 @@ public final class SystemServer {
                  mSystemServiceManager.startService(OemLockService.class);
                  t.traceEnd();
              }
@@ -128,7 +128,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartDeviceIdleController");
              mSystemServiceManager.startService(DEVICE_IDLE_CONTROLLER_CLASS);
-@@ -1411,6 +1429,7 @@ public final class SystemServer {
+@@ -1411,6 +1427,7 @@ public final class SystemServer {
              startSystemCaptionsManagerService(context, t);
  
              // App prediction manager service
@@ -136,7 +136,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (deviceHasConfigString(context, R.string.config_defaultAppPredictionService)) {
                  t.traceBegin("StartAppPredictionService");
                  mSystemServiceManager.startService(APP_PREDICTION_MANAGER_SERVICE_CLASS);
-@@ -1418,6 +1437,7 @@ public final class SystemServer {
+@@ -1418,6 +1435,7 @@ public final class SystemServer {
              } else {
                  Slog.d(TAG, "AppPredictionService not defined by OEM");
              }
@@ -144,7 +144,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              // Content suggestions manager service
              if (deviceHasConfigString(context, R.string.config_defaultContentSuggestionsService)) {
-@@ -1453,7 +1473,7 @@ public final class SystemServer {
+@@ -1453,7 +1471,7 @@ public final class SystemServer {
              }
              t.traceEnd();
  
@@ -153,7 +153,7 @@ index 1291e3fe7075..586e25db18f9 100644
              t.traceBegin("StartIpSecService");
              try {
                  ipSecService = IpSecService.create(context, networkManagement);
-@@ -1462,6 +1482,7 @@ public final class SystemServer {
+@@ -1462,6 +1480,7 @@ public final class SystemServer {
                  reportWtf("starting IpSec Service", e);
              }
              t.traceEnd();
@@ -161,7 +161,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartTextServicesManager");
              mSystemServiceManager.startService(TextServicesManagerService.Lifecycle.class);
-@@ -1504,12 +1525,15 @@ public final class SystemServer {
+@@ -1504,12 +1523,15 @@ public final class SystemServer {
                  mSystemServiceManager.startServiceFromJar(
                          WIFI_SERVICE_CLASS, WIFI_APEX_SERVICE_JAR_PATH);
                  t.traceEnd();
@@ -177,7 +177,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (context.getPackageManager().hasSystemFeature(
                      PackageManager.FEATURE_WIFI_RTT)) {
                  t.traceBegin("StartRttService");
-@@ -1540,6 +1564,7 @@ public final class SystemServer {
+@@ -1540,6 +1562,7 @@ public final class SystemServer {
                  mSystemServiceManager.startService(LOWPAN_SERVICE_CLASS);
                  t.traceEnd();
              }
@@ -185,15 +185,15 @@ index 1291e3fe7075..586e25db18f9 100644
  
              if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_ETHERNET) ||
                      mPackageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
-@@ -1561,6 +1586,7 @@ public final class SystemServer {
+@@ -1571,6 +1594,7 @@ public final class SystemServer {
              }
              t.traceEnd();
  
 +            /*
-             t.traceBegin("StartNsdService");
+             t.traceBegin("StartSystemUpdateManagerService");
              try {
-                 serviceDiscovery = NsdService.create(context);
-@@ -1588,6 +1614,7 @@ public final class SystemServer {
+                 ServiceManager.addService(Context.SYSTEM_UPDATE_SERVICE,
+@@ -1588,6 +1612,7 @@ public final class SystemServer {
                  reportWtf("starting UpdateLockService", e);
              }
              t.traceEnd();
@@ -201,7 +201,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartNotificationManager");
              mSystemServiceManager.startService(NotificationManagerService.class);
-@@ -1597,9 +1624,11 @@ public final class SystemServer {
+@@ -1597,9 +1622,11 @@ public final class SystemServer {
                      ServiceManager.getService(Context.NOTIFICATION_SERVICE));
              t.traceEnd();
  
@@ -213,7 +213,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartLocationManagerService");
              mSystemServiceManager.startService(LocationManagerService.Lifecycle.class);
-@@ -1630,7 +1659,7 @@ public final class SystemServer {
+@@ -1630,7 +1657,7 @@ public final class SystemServer {
              }
              t.traceEnd();
  
@@ -222,7 +222,7 @@ index 1291e3fe7075..586e25db18f9 100644
                  t.traceBegin("StartSearchManagerService");
                  try {
                      mSystemServiceManager.startService(SEARCH_MANAGER_SERVICE_CLASS);
-@@ -1666,6 +1695,7 @@ public final class SystemServer {
+@@ -1666,6 +1693,7 @@ public final class SystemServer {
              mSystemServiceManager.startService(SoundTriggerMiddlewareService.Lifecycle.class);
              t.traceEnd();
  
@@ -230,7 +230,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_BROADCAST_RADIO)) {
                  t.traceBegin("StartBroadcastRadioService");
                  mSystemServiceManager.startService(BroadcastRadioService.class);
-@@ -1698,6 +1728,7 @@ public final class SystemServer {
+@@ -1698,6 +1726,7 @@ public final class SystemServer {
                  mSystemServiceManager.startService(MIDI_SERVICE_CLASS);
                  t.traceEnd();
              }
@@ -238,7 +238,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              // Start ADB Debugging Service
              t.traceBegin("StartAdbService");
-@@ -1708,6 +1739,7 @@ public final class SystemServer {
+@@ -1708,6 +1737,7 @@ public final class SystemServer {
              }
              t.traceEnd();
  
@@ -246,7 +246,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
                      || mPackageManager.hasSystemFeature(
                      PackageManager.FEATURE_USB_ACCESSORY)
-@@ -1743,6 +1775,7 @@ public final class SystemServer {
+@@ -1743,6 +1773,7 @@ public final class SystemServer {
              t.traceBegin("StartTwilightService");
              mSystemServiceManager.startService(TwilightService.class);
              t.traceEnd();
@@ -254,7 +254,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartColorDisplay");
              mSystemServiceManager.startService(ColorDisplayService.class);
-@@ -1761,11 +1794,13 @@ public final class SystemServer {
+@@ -1761,11 +1792,13 @@ public final class SystemServer {
              mSystemServiceManager.startService(TrustManagerService.class);
              t.traceEnd();
  
@@ -268,7 +268,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)
                      || context.getResources().getBoolean(R.bool.config_enableAppWidgetService)) {
-@@ -1797,11 +1832,13 @@ public final class SystemServer {
+@@ -1797,11 +1830,13 @@ public final class SystemServer {
              mSystemServiceManager.startService(SensorNotificationService.class);
              t.traceEnd();
  
@@ -282,7 +282,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartDiskStatsService");
              try {
-@@ -1823,6 +1860,7 @@ public final class SystemServer {
+@@ -1823,6 +1858,7 @@ public final class SystemServer {
              // required for safe time zone updates might be broken. RuleManagerService cannot do
              // this check when mOnlyCore == true, so we don't enable the service in this case.
              // This service requires that JobSchedulerService is already started when it starts.
@@ -290,7 +290,7 @@ index 1291e3fe7075..586e25db18f9 100644
              final boolean startRulesManagerService =
                      !mOnlyCore && context.getResources().getBoolean(
                              R.bool.config_enableUpdateableTimeZoneRules);
-@@ -1850,6 +1888,7 @@ public final class SystemServer {
+@@ -1850,6 +1886,7 @@ public final class SystemServer {
                  reportWtf("starting CertBlacklister", e);
              }
              t.traceEnd();
@@ -298,7 +298,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              if (EmergencyAffordanceManager.ENABLED) {
                  // EmergencyMode service
-@@ -1875,12 +1914,15 @@ public final class SystemServer {
+@@ -1875,12 +1912,15 @@ public final class SystemServer {
                      new GraphicsStatsService(context));
              t.traceEnd();
  
@@ -314,7 +314,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING)) {
                  t.traceBegin("StartPrintManager");
                  mSystemServiceManager.startService(PRINT_MANAGER_SERVICE_CLASS);
-@@ -1896,11 +1938,13 @@ public final class SystemServer {
+@@ -1896,11 +1936,13 @@ public final class SystemServer {
              t.traceBegin("StartRestrictionManager");
              mSystemServiceManager.startService(RestrictionsManagerService.class);
              t.traceEnd();
@@ -328,7 +328,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_HDMI_CEC)) {
                  t.traceBegin("StartHdmiControlService");
                  mSystemServiceManager.startService(HdmiControlService.class);
-@@ -1931,6 +1975,7 @@ public final class SystemServer {
+@@ -1931,6 +1973,7 @@ public final class SystemServer {
                  mSystemServiceManager.startService(TvRemoteService.class);
                  t.traceEnd();
              }
@@ -336,7 +336,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              t.traceBegin("StartMediaRouterService");
              try {
-@@ -1948,6 +1993,7 @@ public final class SystemServer {
+@@ -1948,6 +1991,7 @@ public final class SystemServer {
              final boolean hasFeatureFingerprint
                      = mPackageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
  
@@ -344,7 +344,7 @@ index 1291e3fe7075..586e25db18f9 100644
              if (hasFeatureFace) {
                  t.traceBegin("StartFaceSensor");
                  mSystemServiceManager.startService(FaceService.class);
-@@ -1974,8 +2020,10 @@ public final class SystemServer {
+@@ -1974,8 +2018,10 @@ public final class SystemServer {
              t.traceBegin("StartAuthService");
              mSystemServiceManager.startService(AuthService.class);
              t.traceEnd();
@@ -355,7 +355,7 @@ index 1291e3fe7075..586e25db18f9 100644
              t.traceBegin("StartBackgroundDexOptService");
              try {
                  BackgroundDexOptService.schedule(context);
-@@ -2005,6 +2053,7 @@ public final class SystemServer {
+@@ -2005,6 +2051,7 @@ public final class SystemServer {
                  }
                  t.traceEnd();
              }
@@ -363,7 +363,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
              // LauncherAppsService uses ShortcutService.
              t.traceBegin("StartShortcutServiceLifecycle");
-@@ -2030,6 +2081,7 @@ public final class SystemServer {
+@@ -2030,6 +2077,7 @@ public final class SystemServer {
              t.traceEnd();
          }
  
@@ -371,7 +371,7 @@ index 1291e3fe7075..586e25db18f9 100644
          if (isWatch) {
              // Must be started before services that depend it, e.g. WearConnectivityService
              t.traceBegin("StartWearPowerService");
-@@ -2058,6 +2110,7 @@ public final class SystemServer {
+@@ -2058,6 +2106,7 @@ public final class SystemServer {
              mSystemServiceManager.startService(WEAR_GLOBAL_ACTIONS_SERVICE_CLASS);
              t.traceEnd();
          }
@@ -379,7 +379,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
          if (!mPackageManager.hasSystemFeature(PackageManager.FEATURE_SLICES_DISABLED)) {
              t.traceBegin("StartSliceManagerService");
-@@ -2065,6 +2118,7 @@ public final class SystemServer {
+@@ -2065,6 +2114,7 @@ public final class SystemServer {
              t.traceEnd();
          }
  
@@ -387,7 +387,7 @@ index 1291e3fe7075..586e25db18f9 100644
          if (!disableCameraService) {
              t.traceBegin("StartCameraServiceProxy");
              mSystemServiceManager.startService(CameraServiceProxy.class);
-@@ -2076,6 +2130,7 @@ public final class SystemServer {
+@@ -2076,6 +2126,7 @@ public final class SystemServer {
              mSystemServiceManager.startService(IOT_SERVICE_CLASS);
              t.traceEnd();
          }
@@ -395,7 +395,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
          // Statsd helper
          t.traceBegin("StartStatsCompanion");
-@@ -2088,16 +2143,19 @@ public final class SystemServer {
+@@ -2088,19 +2139,23 @@ public final class SystemServer {
          mSystemServiceManager.startService(STATS_PULL_ATOM_SERVICE_CLASS);
          t.traceEnd();
  
@@ -415,15 +415,11 @@ index 1291e3fe7075..586e25db18f9 100644
          t.traceBegin("StartMmsService");
          mmsService = mSystemServiceManager.startService(MmsServiceBroker.class);
          t.traceEnd();
-@@ -2112,6 +2170,7 @@ public final class SystemServer {
-         t.traceBegin("StartClipboardService");
-         mSystemServiceManager.startService(ClipboardService.class);
-         t.traceEnd();
 +        */
  
-         t.traceBegin("AppServiceManager");
-         mSystemServiceManager.startService(AppBindingService.Lifecycle.class);
-@@ -2136,7 +2195,7 @@ public final class SystemServer {
+         if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUTOFILL)) {
+             t.traceBegin("StartAutoFillService");
+@@ -2136,7 +2191,7 @@ public final class SystemServer {
          }
  
          // It is now time to start up the app processes...
@@ -432,7 +428,7 @@ index 1291e3fe7075..586e25db18f9 100644
          t.traceBegin("MakeVibratorServiceReady");
          try {
              vibrator.systemReady();
-@@ -2144,6 +2203,7 @@ public final class SystemServer {
+@@ -2144,6 +2199,7 @@ public final class SystemServer {
              reportWtf("making Vibrator Service ready", e);
          }
          t.traceEnd();
@@ -440,7 +436,7 @@ index 1291e3fe7075..586e25db18f9 100644
  
          t.traceBegin("MakeLockSettingsServiceReady");
          if (lockSettings != null) {
-@@ -2198,6 +2258,7 @@ public final class SystemServer {
+@@ -2198,6 +2254,7 @@ public final class SystemServer {
              systemTheme.rebase();
          }
  
@@ -448,7 +444,7 @@ index 1291e3fe7075..586e25db18f9 100644
          t.traceBegin("MakePowerManagerServiceReady");
          try {
              // TODO: use boot phase
-@@ -2206,6 +2267,7 @@ public final class SystemServer {
+@@ -2206,6 +2263,7 @@ public final class SystemServer {
              reportWtf("making Power Manager Service ready", e);
          }
          t.traceEnd();
@@ -457,5 +453,5 @@ index 1291e3fe7075..586e25db18f9 100644
          // Permission policy service
          t.traceBegin("StartPermissionPolicyService");
 -- 
-2.54.0
+2.56.0
 

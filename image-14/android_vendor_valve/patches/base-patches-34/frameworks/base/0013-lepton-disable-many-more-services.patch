@@ -1,15 +1,15 @@
-From eee0740efa163011b2d35e032d1bc658378ac67e Mon Sep 17 00:00:00 2001
+From 73a56d04b1666a368abb1b2f479713d385364d24 Mon Sep 17 00:00:00 2001
 From: Elliot Saba <sabae@valvesoftware.com>
 Date: Mon, 20 Jan 2025 11:36:58 -0800
-Subject: [PATCH 13/22] lepton: disable many more services
+Subject: [PATCH 1/1] lepton: disable many more services
 
 These are all tested to be unnecessary when running our games
 
 Change-Id: I68cda0a14f72320e2caaa774f889c6d4442dde63
 ---
  services/core/jni/onload.cpp                  | 12 ++--
- .../java/com/android/server/SystemServer.java | 70 ++++++++++++++++++-
- 2 files changed, 75 insertions(+), 7 deletions(-)
+ .../java/com/android/server/SystemServer.java | 72 ++++++++++++++++++-
+ 2 files changed, 77 insertions(+), 7 deletions(-)
 
 diff --git a/services/core/jni/onload.cpp b/services/core/jni/onload.cpp
 index 0936888b24a0..28133ae0c4e3 100644
@@ -59,7 +59,7 @@ index 0936888b24a0..28133ae0c4e3 100644
      register_android_server_SyntheticPasswordManager(env);
      register_android_hardware_display_DisplayViewport(env);
 diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
-index 976b0208d133..9fcb8045651e 100644
+index 976b0208d133..678dd432166a 100644
 --- a/services/java/com/android/server/SystemServer.java
 +++ b/services/java/com/android/server/SystemServer.java
 @@ -1237,9 +1237,11 @@ public final class SystemServer implements Dumpable {
@@ -515,7 +515,7 @@ index 976b0208d133..9fcb8045651e 100644
  
          // SdkSandboxManagerService
          t.traceBegin("StarSdkSandboxManagerService");
-@@ -2796,6 +2858,7 @@ public final class SystemServer implements Dumpable {
+@@ -2796,12 +2858,14 @@ public final class SystemServer implements Dumpable {
              mActivityManagerService.enterSafeMode();
          }
  
@@ -523,7 +523,22 @@ index 976b0208d133..9fcb8045651e 100644
          if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
              // MMS service broker
              t.traceBegin("StartMmsService");
-@@ -2835,6 +2898,7 @@ public final class SystemServer implements Dumpable {
+             mmsService = mSystemServiceManager.startService(MmsServiceBroker.class);
+             t.traceEnd();
+         }
++        */
+ 
+         if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUTOFILL)) {
+             t.traceBegin("StartAutoFillService");
+@@ -2809,6 +2873,7 @@ public final class SystemServer implements Dumpable {
+             t.traceEnd();
+         }
+ 
++        /*
+         if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_CREDENTIALS)) {
+             boolean credentialManagerEnabled =
+                     DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_CREDENTIAL,
+@@ -2835,6 +2900,7 @@ public final class SystemServer implements Dumpable {
          } else {
              Slog.d(TAG, "TranslationService not defined by OEM");
          }
@@ -531,7 +546,7 @@ index 976b0208d133..9fcb8045651e 100644
  
          // NOTE: ClipboardService depends on ContentCapture and Autofill
          t.traceBegin("StartClipboardService");
-@@ -2852,6 +2916,7 @@ public final class SystemServer implements Dumpable {
+@@ -2852,6 +2918,7 @@ public final class SystemServer implements Dumpable {
  
          // It is now time to start up the app processes...
  
@@ -539,7 +554,7 @@ index 976b0208d133..9fcb8045651e 100644
          t.traceBegin("MakeLockSettingsServiceReady");
          if (lockSettings != null) {
              try {
-@@ -2866,6 +2931,7 @@ public final class SystemServer implements Dumpable {
+@@ -2866,6 +2933,7 @@ public final class SystemServer implements Dumpable {
          t.traceBegin("StartBootPhaseLockSettingsReady");
          mSystemServiceManager.startBootPhase(t, SystemService.PHASE_LOCK_SETTINGS_READY);
          t.traceEnd();
@@ -547,7 +562,7 @@ index 976b0208d133..9fcb8045651e 100644
  
          // Create initial user if needed, which should be done early since some system services rely
          // on it in their setup, but likely needs to be done after LockSettingsService is ready.
-@@ -2904,6 +2970,7 @@ public final class SystemServer implements Dumpable {
+@@ -2904,6 +2972,7 @@ public final class SystemServer implements Dumpable {
          }
          t.traceEnd();
  
@@ -555,7 +570,7 @@ index 976b0208d133..9fcb8045651e 100644
          t.traceBegin("RegisterLogMteState");
          try {
              LogMteState.register(context);
-@@ -2937,6 +3004,7 @@ public final class SystemServer implements Dumpable {
+@@ -2937,6 +3006,7 @@ public final class SystemServer implements Dumpable {
          if (systemTheme.getChangingConfigurations() != 0) {
              systemTheme.rebase();
          }
@@ -564,5 +579,5 @@ index 976b0208d133..9fcb8045651e 100644
          // Permission policy service
          t.traceBegin("StartPermissionPolicyService");
 -- 
-2.55.0
+2.56.0
 
