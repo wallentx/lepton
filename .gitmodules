@@ -1,8 +1,8 @@
-[submodule "image/android_hardware_waydroid"]
-	path = image/android_hardware_waydroid
+[submodule "image-11/android_hardware_waydroid"]
+	path = image-11/android_hardware_waydroid
 	url = https://gitlab.steamos.cloud/frame-public/android_hardware_waydroid
-[submodule "image/android_vendor_waydroid"]
-	path = image/android_vendor_waydroid
+[submodule "image-11/android_vendor_waydroid"]
+	path = image-11/android_vendor_waydroid
 	url = https://github.com/waydroid/android_vendor_waydroid
 [submodule "image-14/android_hardware_waydroid"]
 	path = image-14/android_hardware_waydroid

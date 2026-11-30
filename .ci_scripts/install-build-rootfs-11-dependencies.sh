@@ -1,7 +1,7 @@
 #!/bin/bash
 
 CI_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
-IMAGE_ROOT_DIR="${CI_DIR}/../image"
+IMAGE_ROOT_DIR="${CI_DIR}/../image-11"
 
 mv ~/.bashrc ~/.bashrc-original
 echo "export USER_NAME=\"SteamOS Lepton Builder\"" > ~/.bashrc

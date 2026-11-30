@@ -40,13 +40,7 @@ pushd "${ROOT_DIR}/output" >/dev/null
         REPO_SYNC_ARGS="-c"
     fi
 
-    # Generate the `.repo/manifest.xml` file, then sync all projects down
-    # We can use a very high parallelism here, because our `--reference` above
-    # turns the vast majority of our network I/O into disk I/O.
     if ! ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j4; then
         ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j1
     fi
-
-    # Copy in vendored projects
-    "${ROOT_DIR}/.buildscripts/copy_vendored_projects.sh"
 popd >/dev/null

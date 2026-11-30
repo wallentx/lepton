@@ -99,11 +99,11 @@ build-compat-tool-job:
 build-rootfs-job:
   extends: .build-rootfs-job
   variables:
-    IMAGE_DIR: image
+    IMAGE_DIR: image-11
     ROOTFS_VERSION_VAR: ROOTFS_VERSION
-    BUILD_SCRIPT: build-rootfs.sh
-    DEPENDENCIES_SCRIPT: install-build-rootfs-dependencies.sh
-    MANIFEST: image/android_vendor_valve/manifest_scripts/manifests-30/10-valve-remotes.xml
+    BUILD_SCRIPT: build-rootfs-11.sh
+    DEPENDENCIES_SCRIPT: install-build-rootfs-11-dependencies.sh
+    MANIFEST: image-11/android_vendor_valve/manifest_scripts/manifests-30/10-valve-remotes.xml
     JOB_NAME: build-rootfs-job
     SYMBOLS: symbols.tar.zst
 
@@ -140,9 +140,9 @@ prepare-rootfs-job:
   needs:
     - build-rootfs-job
   variables:
-    IMAGE_DIR: image
-    DEPENDENCIES_SCRIPT: install-prepare-rootfs-dependencies.sh
-    PREPARE_SCRIPT: prepare-rootfs.sh
+    IMAGE_DIR: image-11
+    DEPENDENCIES_SCRIPT: install-prepare-rootfs-11-dependencies.sh
+    PREPARE_SCRIPT: prepare-rootfs-11.sh
 
 prepare-rootfs-14-job:
   extends: .prepare-rootfs-job
@@ -176,8 +176,8 @@ prepare-rootfs-14-job:
     - runuser -u steamos -- bash -c "./.ci_scripts/${SYSBAKE_SCRIPT}"
   variables:
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
-    SYSBAKE_DEPENDENCIES_SCRIPT: install-sysbake-dependencies.sh
-    SYSBAKE_SCRIPT: build-sysbake.sh
+    SYSBAKE_DEPENDENCIES_SCRIPT: install-sysbake-11-dependencies.sh
+    SYSBAKE_SCRIPT: build-sysbake-11.sh
   artifacts:
     when: always
     paths:

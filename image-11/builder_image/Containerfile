@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND noninteractive
 ENV USER root
 
 # Install dependencies
-RUN /workdir/.ci_scripts/install-build-rootfs-dependencies.sh
+RUN /workdir/.ci_scripts/install-build-rootfs-11-dependencies.sh
 
 # Set the work directory
 ########################

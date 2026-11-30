@@ -5,7 +5,7 @@ set -eo pipefail
 ROOT_DIR="$(dirname "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )" )"
 
 IS_CI=false
-if [[ "$1" == "--ci" ]]; then
+if [[ "${1:-}" == "--ci" ]]; then
     IS_CI=true
 fi
 
@@ -28,6 +28,10 @@ pushd "${ROOT_DIR}/output" >/dev/null
         repo init $REPO_INIT_ARGS -u https://github.com/LineageOS/android.git -b lineage-18.1 --git-lfs
     fi
 
+    mkdir -p "${ROOT_DIR}"/output/.repo/local_manifests
+    cp "${ROOT_DIR}"/android_vendor_waydroid/manifest_scripts/manifests-30/*.xml "${ROOT_DIR}"/output/.repo/local_manifests
+    cp "${ROOT_DIR}"/android_vendor_valve/manifest_scripts/manifests-30/*.xml "${ROOT_DIR}"/output/.repo/local_manifests
+
     # From here on out, use the repo that it itself downloads
     REPO=${ROOT_DIR}/output/.repo/repo/repo
 
@@ -36,17 +40,7 @@ pushd "${ROOT_DIR}/output" >/dev/null
         REPO_SYNC_ARGS="-c"
     fi
 
-    # Sync just `build/make` because we need it for `copy_vendored_manifests.sh`
-    ${REPO} sync $REPO_SYNC_ARGS build/make
-
-    # Generate the `.repo/manifest.xml` file, then sync all projects down
-    # We can use a very high parallelism here, because our `--reference` above
-    # turns the vast majority of our network I/O into disk I/O.
-    "${ROOT_DIR}/.buildscripts/copy_vendored_manifests.sh"
     if ! ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j4; then
         ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j1
     fi
-
-    # Copy in vendored projects
-    "${ROOT_DIR}/.buildscripts/copy_vendored_projects.sh"
 popd >/dev/null
