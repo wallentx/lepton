@@ -1,0 +1,36 @@
+From 3c292a6028dfecb8e73a70e142cf7bb5ee4d6e1e Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Wed, 2 Dec 2026 14:17:26 +0000
+Subject: [PATCH] lepton: Disable mdnsd
+
+adb is published over mDNS from the host (through mdns_publisher), so
+the container must not publish it itself. Without the service, adbd's
+"ctl.start mdnsd" just fails and nothing is advertised from Android.
+---
+ mdnsd.rc | 16 +++++++++-------
+ 1 file changed, 9 insertions(+), 7 deletions(-)
+
+diff --git a/mdnsd.rc b/mdnsd.rc
+index 0696ac5..3b1fe25 100644
+--- a/mdnsd.rc
++++ b/mdnsd.rc
+@@ -1,7 +1,9 @@
+-service mdnsd /system/bin/mdnsd
+-    class main
+-    user mdnsr
+-    group inet
+-    socket mdnsd stream 0660 mdnsr inet
+-    disabled
+-    oneshot
++# Disabled for Lepton: adb is published over mDNS from the host instead (see lepton's mdns_publisher),
++# and mDNS sent from inside the container would carry the container's view of the network.
++#service mdnsd /system/bin/mdnsd
++#    class main
++#    user mdnsr
++#    group inet
++#    socket mdnsd stream 0660 mdnsr inet
++#    disabled
++#    oneshot
+-- 
+2.34.1
+

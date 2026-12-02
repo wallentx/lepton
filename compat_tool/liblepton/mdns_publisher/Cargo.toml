@@ -5,8 +5,16 @@ edition = "2021"
 
 [dependencies]
 clap = "4.6.7"
+if-addrs = "0.15.0"
+mdns-sd = { version = "0.22.1", default-features = false }
 signal-hook = "0.4.5"
 zbus = "5.19.0"
+
+# mdns-sd 0.22.1 from crates.io with the patches in patches/ applied by the Makefile: answer
+# queries for any record type for service types, which adb sends
+# (https://github.com/keepsimple1/mdns-sd/pull/565). Drop this once it is released.
+[patch.crates-io]
+mdns-sd = { path = "target/mdns-sd" }
 
 # Try to make this as small on disk as possible
 [profile.release]
