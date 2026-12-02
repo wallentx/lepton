@@ -1,0 +1,93 @@
+From 8d8eb9407f2c03efb7db80950f045ed69458767a Mon Sep 17 00:00:00 2001
+From: Philippa Day <phileday@yahoo.co.uk>
+Date: Tue, 1 Dec 2026 18:56:00 +0000
+Subject: [PATCH 10/11] lepton: Copy the bitstream into driver-allocated input
+ buffers.
+
+With dynamic debug on, Iris reports "data corrupt" (session info 0x6000002) for many bitstream buffers the
+HAL queues as the client's dmabufs (minigbm msm BLOB buffers): 113 of 147 frames of a 720p VP9 clip, a few
+in 1080p H.264, most often at 1080p and below and different from run to run. VP9 then fails most frames.
+FFmpeg's v4l2m2m on the host, which copies into MMAP buffers, gets none for the same files.
+
+Copy each bitstream into an MMAP input buffer instead, as FFmpeg does.
+
+vendor.v4l2_codec2.input_mmap: "1" (default) copies, "0" queues the client's dmabufs as before.
+---
+ v4l2/V4L2Decoder.cpp | 47 ++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 41 insertions(+), 6 deletions(-)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index daa34ee..0b887e1 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -34,6 +34,16 @@ namespace {
+ // Extra buffers for transmitting in the whole video pipeline.
+ constexpr size_t kNumExtraOutputBuffers = 4;
+ 
++// Lepton: Iris reports "data corrupt" for many bitstream buffers queued as the client's dmabufs (minigbm msm
++// BLOB buffers), most often at 1080p and below; FFmpeg, which copies into driver-allocated buffers, gets none
++// for the same files. So copy each bitstream into an MMAP input buffer.
++// vendor.v4l2_codec2.input_mmap: "1" (default) copies, "0" queues the client's dmabufs as before.
++bool useMmapInput() {
++    char value[PROPERTY_VALUE_MAX];
++    property_get("vendor.v4l2_codec2.input_mmap", value, "1");
++    return strcmp(value, "0") != 0;
++}
++
+ bool waitForDRC(const C2ConstLinearBlock& input, std::optional<VideoCodec> codec) {
+     C2ReadView view = input.map().get();
+     const uint8_t* pos = view.data();
+@@ -245,7 +255,9 @@ bool V4L2Decoder::setupInputFormat(const uint32_t inputPixelFormat, const size_t
+     }
+     ALOG_ASSERT(format->fmt.pix_mp.pixelformat == inputPixelFormat);
+ 
+-    if (mInputQueue->allocateBuffers(kNumInputBuffers, V4L2_MEMORY_DMABUF) == 0) {
++    const enum v4l2_memory inputMemory = useMmapInput() ? V4L2_MEMORY_MMAP : V4L2_MEMORY_DMABUF;
++    ALOGI("Input buffers: %s", inputMemory == V4L2_MEMORY_MMAP ? "MMAP (copied)" : "client dmabufs");
++    if (mInputQueue->allocateBuffers(kNumInputBuffers, inputMemory) == 0) {
+         ALOGE("Failed to allocate input buffer.");
+         return false;
+     }
+@@ -557,11 +569,34 @@ void V4L2Decoder::pumpDecodeRequest() {
+ 
+         ALOGV("Set bytes_used=%zu, offset=%zu", request.buffer->offset + request.buffer->size,
+               request.buffer->offset);
+-        inputBuffer->setPlaneDataOffset(0, request.buffer->offset);
+-        inputBuffer->setPlaneBytesUsed(0, request.buffer->offset + request.buffer->size);
+-        std::vector<int> fds;
+-        fds.push_back(std::move(request.buffer->dmabuf.handle()->data[0]));
+-        if (!std::move(*inputBuffer).queueDMABuf(fds)) {
++        bool queued = false;
++        if (mInputQueue->getMemoryType() == V4L2_MEMORY_MMAP) {
++            C2ReadView view = request.buffer->dmabuf.map().get();
++            if (view.error() != C2_OK || view.capacity() < request.buffer->size) {
++                ALOGE("%s(): couldn't map the bitstream (%d, %u < %zu)", __func__, view.error(),
++                      view.capacity(), request.buffer->size);
++                onError();
++                return;
++            }
++            void* dst = inputBuffer->getPlaneMapping(0);
++            if (!dst) {
++                ALOGE("%s(): couldn't map input buffer %zu", __func__, inputBuffer->bufferId());
++                onError();
++                return;
++            }
++            // The view starts at the block's offset, which is request.buffer->offset.
++            memcpy(dst, view.data(), request.buffer->size);
++            inputBuffer->setPlaneDataOffset(0, 0);
++            inputBuffer->setPlaneBytesUsed(0, request.buffer->size);
++            queued = std::move(*inputBuffer).queueMMap();
++        } else {
++            inputBuffer->setPlaneDataOffset(0, request.buffer->offset);
++            inputBuffer->setPlaneBytesUsed(0, request.buffer->offset + request.buffer->size);
++            std::vector<int> fds;
++            fds.push_back(std::move(request.buffer->dmabuf.handle()->data[0]));
++            queued = std::move(*inputBuffer).queueDMABuf(fds);
++        }
++        if (!queued) {
+             ALOGE("%s(): Failed to QBUF to input queue, bitstreamId=%d", __func__, bitstreamId);
+             onError();
+             return;
+-- 
+2.53.0
+

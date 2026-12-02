@@ -66,7 +66,7 @@ function setup_props()
 
     # Video/Rendering props
     props_echo "debug.stagefright.ccodec=4"
-    props_echo "debug.stagefright.c2-poolmask=0xfc0000"
+    props_echo "debug.stagefright.c2-poolmask=0xfe0000"
 
     props_echo "ro.opengles.version=196609"
     props_echo "ro.hardware.camera=v4l2"
