@@ -63,7 +63,7 @@ if ! flock --timeout "${LEPTON_LOCK_TIMEOUT:-10}" "${LEPTON_LOCKFD}"; then
 fi
 
 # Automatically set the context if we're part of a Steam launch
-if [[ -n "${SteamAppId:-}" ]] then
+if [[ -n "${SteamAppId:-}" ]]; then
     LEPTON_CONTEXT="steamlaunch-${SteamAppId}"
 fi
 
@@ -132,7 +132,11 @@ case "${COMMAND}" in
             println "Setting APP_PATH to ${APP_PATH}"
         fi
         # Make sure to set APP_PACKAGE_ID globally here, otherwise we end up calling
-        # extract_app_id multiple times later.
+        # extract_app_id multiple times later. load_apk_info also gets the
+        # activity name and app hash in the same apk-info-extractor invocation.
+        if is_app; then
+            load_apk_info
+        fi
         export APP_PACKAGE_ID="$(get_app_id)"
 
         if is_steamlaunch || [[ "${LEPTON_CONTEXT}" == *.apk ]]; then
