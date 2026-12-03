@@ -406,6 +406,10 @@ function generate_zygote_launch_rc()
             podman_mount_entry "$(steamvr path)" "/data/steamvr/runtime" rw
             podman_mount_entry "$(steamvr logpath)" "$(steamvr logpath)" rw
             podman_mount_entry "$(steamvr configpath)" "$(steamvr configpath)" ro
+
+            # vrclient falls back to /data/steamvrconfig (not mounted) when unset.
+            println "    setenv VR_CONFIG_PATH $(steamvr configpath)" >> "${ZYGOTE_LAUNCH_RC}"
+            println "    setenv VR_LOG_PATH $(steamvr logpath)" >> "${ZYGOTE_LAUNCH_RC}"
         fi
     fi
 
