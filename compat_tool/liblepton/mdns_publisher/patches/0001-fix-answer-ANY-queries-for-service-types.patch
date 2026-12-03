@@ -1,0 +1,46 @@
+From 8d21a39bd96e44302597f055694c9c9d73bf41cc Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Wed, 2 Dec 2026 17:25:29 +0200
+Subject: [PATCH] fix: answer ANY queries for service types
+
+Right now handle_query only answers a service type query if the type
+is PTR. An ANY query for e.g. _http._tcp.local. gets nothing back,
+even though RFC 6762 section 6.5 says ANY should return all matching
+records.
+
+Handle ANY the same way as PTR for service types, and keep handling
+host names, SRV and TXT as before.
+
+https://www.rfc-editor.org/info/rfc6762/#section-6.5
+
+Co-authored-by: Claude Opus 5.5
+---
+ src/service_daemon.rs | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/service_daemon.rs b/src/service_daemon.rs
+index b0c84b3..343bee8 100644
+--- a/src/service_daemon.rs
++++ b/src/service_daemon.rs
+@@ -3957,7 +3957,7 @@ impl Zeroconf {
+             let qtype = question.entry_type();
+             let q_name = question.entry_name();
+ 
+-            if qtype == RRType::PTR {
++            if qtype == RRType::PTR || qtype == RRType::ANY {
+                 // PTR answers are shared records: defer the response unless this
+                 // is a legacy-unicast (source port differs from ours) or probe-defense
+                 // (records in the Authority Section) query.
+@@ -3980,7 +3980,8 @@ impl Zeroconf {
+                         }
+                     }
+                 }
+-            } else {
++            }
++            if qtype != RRType::PTR {
+                 // Simultaneous Probe Tiebreaking (RFC 6762 section 8.2)
+                 if qtype == RRType::ANY && msg.num_authorities() > 0 {
+                     if let Some(probe) = dns_registry.probing.get_mut(q_name) {
+-- 
+2.43.0
+

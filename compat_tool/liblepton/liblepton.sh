@@ -332,7 +332,7 @@ function start_container()
                     echo "WARNING: Activating mdns via avahi-publish-service fallback."
                     exec "avahi-publish-service" "lepton-${CONTEXT}" _adb._tcp "$(adb_port)" device=Lepton model=Valve version="$(android_sdk_version)" >/dev/null 2>/dev/null
                 else
-                    echo "WARNING: Could not publish mdns service, with either systemd-resolved or avahi-publish-service"
+                    echo "WARNING: Could not publish mdns service, with either lepton-mdns-publish or avahi-publish-service"
                 fi
             fi
         ) &
