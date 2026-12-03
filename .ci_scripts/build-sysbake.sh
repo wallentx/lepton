@@ -9,8 +9,32 @@ mkdir -p "${WORKDIR}"
 
 pushd "${WORKDIR}"
 
+cat /etc/containers/containers.conf
+
+sudo tee /etc/containers/containers.conf >/dev/null <<'EOF'
+[engine]
+cgroup_manager = "cgroupfs"
+EOF
+
 tar -xpf "${OWD}"/compat_tool.tar.zst
+stat -c '%a %A %u:%g %n' \
+  images/rootfs_overlay/system/etc/init/binder.rc
+
+tar --version
+id
+umask
+findmnt -T images/rootfs_overlay/system/etc/init/binder.rc
+
+
 tar -xpf "${OWD}"/rootfs.tar.zst
+
+stat -c '%a %A %u:%g %n' \
+  images/rootfs_overlay/system/etc/init/binder.rc
+
+tar --version
+id
+umask
+findmnt -T images/rootfs_overlay/system/etc/init/binder.rc
 
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 mkdir -p $XDG_RUNTIME_DIR
@@ -63,7 +87,23 @@ sudo chown steamos:steamos /dev/kmsg
 
 exec {xtrace_fd}> "${OWD}/lepton-sysbake-trace.txt"
 export BASH_XTRACEFD="${xtrace_fd}"
+stat -c '%a %A %u:%g %n' \
+  images/rootfs_overlay/system/etc/init/binder.rc
+
+tar --version
+id
+umask
+findmnt -T images/rootfs_overlay/system/etc/init/binder.rc
+
 LEPTON_ALLOW_KMSG=true LEPTON_FORCE_SOFTWARE=true LEPTON_DEBUG=true timeout 120s ./lepton sysbake
+
+stat -c '%a %A %u:%g %n' \
+  images/rootfs_overlay/system/etc/init/binder.rc
+
+tar --version
+id
+umask
+findmnt -T images/rootfs_overlay/system/etc/init/binder.rc
 
 rm -f "${WORKDIR}/sysbake/lepton-onboot"
 rm -f "${WORKDIR}/sysbake/lepton-on-app-exit"
