@@ -1,0 +1,619 @@
+From 93777a3f4b025de8e2d505f075d35228e030ac75 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sat, 5 Dec 2026 20:00:00 +0200
+Subject: [PATCH] lepton: Strip out all tests
+
+The continuous_* and platform_tests suite packaging lists name test
+modules from projects lepton does not sync (providers, Contacts,
+Calendar, Traceur, cuttlefish, ...), which makes Kati fail with
+"Unknown installed file for module". None of these suites is part of
+the image, so empty the lists, like the Lepton 11 build does.
+---
+ .../tests/instrumentation_metric_test_list.mk |  86 -------
+ .../tasks/tests/instrumentation_test_list.mk  |  95 -------
+ build/tasks/tests/native_metric_test_list.mk  |  23 --
+ build/tasks/tests/native_test_list.mk         | 233 ------------------
+ build/tasks/tests/platform_test_list.mk       | 123 ---------
+ 5 files changed, 560 deletions(-)
+
+diff --git a/build/tasks/tests/instrumentation_metric_test_list.mk b/build/tasks/tests/instrumentation_metric_test_list.mk
+index 2833412..520466c 100644
+--- a/build/tasks/tests/instrumentation_metric_test_list.mk
++++ b/build/tasks/tests/instrumentation_metric_test_list.mk
+@@ -11,89 +11,3 @@
+ # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+-
+-instrumentation_metric_tests := \
+-    ActivityManagerPerfTests \
+-    ActivityManagerPerfTestsTestApp \
+-    ActivityManagerPerfTestsStubApp1 \
+-    ActivityManagerPerfTestsStubApp2 \
+-    ActivityManagerPerfTestsStubApp3 \
+-    AutofillPerfTests \
+-    BlobStorePerfTests \
+-    CorePerfTests \
+-    ContentCapturePerfTests \
+-    DocumentsUIAppPerfTests \
+-    MtpServicePerfTests \
+-    RsBlasBenchmark \
+-    ImageProcessingJB \
+-    MediaProviderClientTests \
+-    MultiUserPerfDummyApp \
+-    MultiUserPerfTests \
+-    NeuralNetworksApiBenchmark \
+-    PackageManagerPerfTests \
+-    QueriesAll0 \
+-    QueriesAll1 \
+-    QueriesAll2 \
+-    QueriesAll3 \
+-    QueriesAll4 \
+-    QueriesAll5 \
+-    QueriesAll6 \
+-    QueriesAll7 \
+-    QueriesAll8 \
+-    QueriesAll9 \
+-    QueriesAll10 \
+-    QueriesAll11 \
+-    QueriesAll12 \
+-    QueriesAll13 \
+-    QueriesAll14 \
+-    QueriesAll15 \
+-    QueriesAll16 \
+-    QueriesAll17 \
+-    QueriesAll18 \
+-    QueriesAll19 \
+-    QueriesAll20 \
+-    QueriesAll21 \
+-    QueriesAll22 \
+-    QueriesAll23 \
+-    QueriesAll24 \
+-    QueriesAll25 \
+-    QueriesAll26 \
+-    QueriesAll27 \
+-    QueriesAll28 \
+-    QueriesAll29 \
+-    QueriesAll30 \
+-    QueriesAll31 \
+-    QueriesAll32 \
+-    QueriesAll33 \
+-    QueriesAll34 \
+-    QueriesAll35 \
+-    QueriesAll36 \
+-    QueriesAll37 \
+-    QueriesAll38 \
+-    QueriesAll39 \
+-    QueriesAll40 \
+-    QueriesAll41 \
+-    QueriesAll42 \
+-    QueriesAll43 \
+-    QueriesAll44 \
+-    QueriesAll45 \
+-    QueriesAll46 \
+-    QueriesAll47 \
+-    QueriesAll48 \
+-    QueriesAll49 \
+-    SettingsProviderPerfTests \
+-    TextClassifierPerfTests \
+-    WmPerfTests \
+-    ImePerfTests \
+-    SurfaceFlingerPerfTests \
+-    trace_config_detailed.textproto \
+-    trace_config_multi_user.textproto \
+-    perfetto_trace_processor_shell \
+-    RubidiumPerfTests
+-
+-    # TODO(b/72332760): Uncomment when fixed
+-    #DocumentsUIPerfTests
+-
+-ifneq ($(strip $(BOARD_PERFSETUP_SCRIPT)),)
+-instrumentation_metric_tests += perf-setup
+-endif
+diff --git a/build/tasks/tests/instrumentation_test_list.mk b/build/tasks/tests/instrumentation_test_list.mk
+index b4e5289..520466c 100644
+--- a/build/tasks/tests/instrumentation_test_list.mk
++++ b/build/tasks/tests/instrumentation_test_list.mk
+@@ -11,98 +11,3 @@
+ # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+-
+-instrumentation_tests := \
+-    HelloWorldTests \
+-    BluetoothInstrumentationTests \
+-    LongevityPlatformLibTests \
+-    ManagedProvisioningTests \
+-    FrameworksCoreTests \
+-    FrameworksCoreGameManagerTests \
+-    FrameworksMockingCoreTests \
+-    BinderProxyCountingTestApp \
+-    BinderProxyCountingTestService \
+-    FrameworksNetTests \
+-    FrameworksUiServicesTests \
+-    BstatsTestApp \
+-    FrameworksServicesTests \
+-    FrameworksMockingServicesTests \
+-    WmTests \
+-    WmPerfTests \
+-    DisplayServiceTests \
+-    SuspendTestApp \
+-    FrameworksUtilTests \
+-    MtpServiceTests \
+-    MtpTests \
+-    DocumentsUITests \
+-    ShellTests \
+-    SystemUITests \
+-    TvSystemUITests \
+-    TestablesTests \
+-    FrameworksWifiApiTests \
+-    FrameworksWifiNonUpdatableApiTests \
+-    FrameworksWifiTests \
+-    FrameworksTelephonyTests \
+-    ContactsProviderTests \
+-    SettingsUnitTests \
+-    TelecomUnitTests \
+-    TraceurUiTests \
+-    AndroidVCardTests \
+-    PermissionFunctionalTests \
+-    BlockedNumberProviderTest \
+-    DownloadAppFunctionalTests \
+-    DynamicCodeLoggerIntegrationTests \
+-    UsbTests \
+-    DownloadProviderTests \
+-    EmergencyInfoUnitTests \
+-    CalendarProviderTests \
+-    SettingsLibTests \
+-    RSTest \
+-    PrintSpoolerOutOfProcessTests \
+-    CellBroadcastReceiverUnitTests \
+-    CellBroadcastServiceTests \
+-    TelephonyProviderTests \
+-    CarrierConfigTests \
+-    TeleServiceTests \
+-    PresencePollingTests \
+-    ImsCommonTests \
+-    SettingsProviderTest \
+-    FrameworksPrivacyLibraryTests \
+-    SettingsUITests \
+-    SettingsPerfTests \
+-    ExtServicesUnitTests-tplus \
+-    ExtServicesUnitTests-sminus \
+-    FrameworksNetSmokeTests \
+-    FlickerLibTest \
+-    FlickerTestsOther \
+-    FlickerTestsAppClose \
+-    FlickerTestsIme \
+-    FlickerTestsQuickswitch \
+-    FlickerTestsRotation \
+-    FlickerTestApp \
+-    WMShellFlickerTestsOther \
+-    WMShellFlickerTestsBubbles \
+-    WMShellFlickerTestsPip1 \
+-    WMShellFlickerTestsPip2 \
+-    WMShellFlickerTestsPip3 \
+-    WMShellFlickerTestsSplitScreenGroup1 \
+-    WMShellFlickerTestsSplitScreenGroup2 \
+-    WMShellUnitTests \
+-    trace_config_detailed.textproto \
+-    perfetto_trace_processor_shell \
+-    CarDeveloperOptionsUnitTests \
+-    SpaPrivilegedLibTests \
+-    SettingsSpaUnitTests \
+-    SpaLibTests \
+-    PermissionServiceMockingTests
+-
+-ifneq ($(strip $(BOARD_PERFSETUP_SCRIPT)),)
+-instrumentation_tests += perf-setup
+-endif
+-
+-# Storage Manager may not exist on device
+-ifneq ($(filter StorageManager, $(PRODUCT_PACKAGES)),)
+-
+-instrumentation_tests += StorageManagerUnitTests
+-
+-endif
+diff --git a/build/tasks/tests/native_metric_test_list.mk b/build/tasks/tests/native_metric_test_list.mk
+index 9b3e884..520466c 100644
+--- a/build/tasks/tests/native_metric_test_list.mk
++++ b/build/tasks/tests/native_metric_test_list.mk
+@@ -11,26 +11,3 @@
+ # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+-
+-native_metric_tests := \
+-    binderAddInts \
+-    binderRpcBenchmark \
+-    bionic-benchmarks \
+-    binder_thread_stats \
+-    hwuimacro \
+-    hwuimicro \
+-    inputflinger_benchmarks \
+-    libandroidfw_benchmarks \
+-    libhwbinder_benchmark \
+-    libjavacore-benchmarks \
+-    libpowermanager_benchmarks \
+-    libvibratorservice_benchmarks \
+-    minikin_perftests \
+-    mmapPerf \
+-    netd_benchmark \
+-    VibratorHalIntegrationBenchmark \
+-    librenderengine_bench
+-
+-ifneq ($(strip $(BOARD_PERFSETUP_SCRIPT)),)
+-native_metric_tests += perf-setup
+-endif
+diff --git a/build/tasks/tests/native_test_list.mk b/build/tasks/tests/native_test_list.mk
+index d0306ea..520466c 100644
+--- a/build/tasks/tests/native_test_list.mk
++++ b/build/tasks/tests/native_test_list.mk
+@@ -11,236 +11,3 @@
+ # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+-
+-native_tests := \
+-    aaudio_test_mmap_path \
+-    adbd_test \
+-    android_logger_test_src_lib \
+-    android_logger_test_tests_config_log_level \
+-    android_logger_test_tests_default_init \
+-    android_logger_test_tests_multiple_init \
+-    anyhow_test_src_lib \
+-    anyhow_test_tests_test_autotrait \
+-    anyhow_test_tests_test_boxed \
+-    anyhow_test_tests_test_chain \
+-    anyhow_test_tests_test_context \
+-    anyhow_test_tests_test_convert \
+-    anyhow_test_tests_test_downcast \
+-    anyhow_test_tests_test_fmt \
+-    anyhow_test_tests_test_macros \
+-    anyhow_test_tests_test_repr \
+-    anyhow_test_tests_test_source \
+-    audio_health_tests \
+-    bionic-unit-tests \
+-    bionic-unit-tests-static \
+-    bluetooth_test_common \
+-    bootstat_tests \
+-    boringssl_crypto_test \
+-    boringssl_ssl_test \
+-    bsdiff_unittest \
+-    buffer_hub-test \
+-    bugreportz_test \
+-    bytes_test_tests_test_buf \
+-    bytes_test_tests_test_buf_mut \
+-    bytes_test_tests_test_bytes \
+-    bytes_test_tests_test_bytes_odd_alloc \
+-    bytes_test_tests_test_bytes_vec_alloc \
+-    bytes_test_tests_test_chain \
+-    bytes_test_tests_test_debug \
+-    bytes_test_tests_test_iter \
+-    bytes_test_tests_test_reader \
+-    bytes_test_tests_test_take \
+-    camera_client_test \
+-    cesu8_test_src_lib \
+-    clatd_test \
+-    confirmationui_invocation_test \
+-    debuggerd_test \
+-    doh_ffi_test \
+-    doh_unit_test \
+-    dumpstate_test \
+-    dumpstate_test_fixture \
+-    dumpsys_test \
+-    gpuservice_unittest \
+-    gwp_asan_unittest \
+-    hello_world_test \
+-    hwui_unit_tests \
+-    incident_helper_test \
+-    incidentd_test \
+-    inputflinger_tests \
+-    installd_cache_test \
+-    installd_dexopt_test \
+-    installd_file_test \
+-    installd_otapreopt_test \
+-    installd_service_test \
+-    installd_utils_test \
+-    jni_test_src_lib \
+-    keystore2_crypto_test_rust \
+-    keystore2_selinux_test \
+-    keystore2_test \
+-    lazy_static_test_tests_test \
+-    libandroidfw_tests \
+-    libappfuse_test \
+-    libbase_test \
+-    libbinder_rs-internal_test \
+-    libbpf_android_test \
+-    libcutils_test \
+-    libcutils_test_static \
+-    libgui_test \
+-    libhidl_test \
+-    libinput_tests \
+-    libjavacore-unit-tests \
+-    liblog-unit-tests \
+-    libminijail_unittest_gtest \
+-    libnativehelper_tests \
+-    libnetworkstats_test \
+-    libprocinfo_test \
+-    libtextclassifier_tests-tplus \
+-    libtextclassifier_tests-sminus \
+-    libsurfaceflinger_unittest \
+-    libunwindstack_unit_test \
+-    libuwb_core_tests \
+-    libuwb_uci_jni_rust_tests \
+-    libuwb_uci_packet_tests \
+-    libuci_hal_android_tests \
+-    libvintf_test \
+-    linker-unit-tests \
+-    logcat-unit-tests \
+-    logd-unit-tests \
+-    logger_device_unit_tests \
+-    kernel-config-unit-tests \
+-    malloc_debug_unit_tests \
+-    memory_replay_tests \
+-    memunreachable_test \
+-    minadbd_test \
+-    minikin_tests \
+-    mj_system_unittest_gtest \
+-    mj_util_unittest_gtest \
+-    mtp_ffs_handle_test \
+-    netd_integration_test \
+-    netd_unit_test \
+-    netdutils_test \
+-    nfc_test_utils \
+-    num-traits_test_src_lib \
+-    num-traits_test_tests_cast \
+-    perfetto_integrationtests \
+-    posix_async_io_test \
+-    prioritydumper_test \
+-    puffin_unittest \
+-    quiche_device_test_src_lib \
+-    recovery_unit_test \
+-    resolv_gold_test \
+-    resolv_integration_test \
+-    resolv_unit_test \
+-    ring_test_src_lib \
+-    ring_test_tests_aead_tests \
+-    ring_test_tests_agreement_tests \
+-    ring_test_tests_constant_time_tests \
+-    ring_test_tests_digest_tests \
+-    ring_test_tests_ecdsa_tests \
+-    ring_test_tests_ed25519_tests \
+-    ring_test_tests_hkdf_tests \
+-    ring_test_tests_hmac_tests \
+-    ring_test_tests_pbkdf2_tests \
+-    ring_test_tests_quic_tests \
+-    ring_test_tests_rand_tests \
+-    ring_test_tests_rsa_tests \
+-    ring_test_tests_signature_tests \
+-    scrape_mmap_addr \
+-    simpleperf_cpu_hotplug_test \
+-    simpleperf_unit_test \
+-    statsd_test \
+-    syscall_filter_unittest_gtest \
+-    time-unit-tests \
+-    tokio_test_tests__require_full \
+-    tokio_test_tests_buffered \
+-    tokio_test_tests_io_async_fd \
+-    tokio_test_tests_io_async_read \
+-    tokio_test_tests_io_chain \
+-    tokio_test_tests_io_copy \
+-    tokio_test_tests_io_copy_bidirectional \
+-    tokio_test_tests_io_driver \
+-    tokio_test_tests_io_driver_drop \
+-    tokio_test_tests_io_lines \
+-    tokio_test_tests_io_mem_stream \
+-    tokio_test_tests_io_read \
+-    tokio_test_tests_io_read_buf \
+-    tokio_test_tests_io_read_exact \
+-    tokio_test_tests_io_read_line \
+-    tokio_test_tests_io_read_to_end \
+-    tokio_test_tests_io_read_to_string \
+-    tokio_test_tests_io_read_until \
+-    tokio_test_tests_io_split \
+-    tokio_test_tests_io_take \
+-    tokio_test_tests_io_write \
+-    tokio_test_tests_io_write_all \
+-    tokio_test_tests_io_write_buf \
+-    tokio_test_tests_io_write_int \
+-    tokio_test_tests_macros_join \
+-    tokio_test_tests_macros_pin \
+-    tokio_test_tests_macros_select \
+-    tokio_test_tests_macros_test \
+-    tokio_test_tests_macros_try_join \
+-    tokio_test_tests_net_bind_resource \
+-    tokio_test_tests_net_lookup_host \
+-    tokio_test_tests_no_rt \
+-    tokio_test_tests_process_kill_on_drop \
+-    tokio_test_tests_rt_basic \
+-    tokio_test_tests_rt_common \
+-    tokio_test_tests_rt_threaded \
+-    tokio_test_tests_sync_barrier \
+-    tokio_test_tests_sync_broadcast \
+-    tokio_test_tests_sync_errors \
+-    tokio_test_tests_sync_mutex \
+-    tokio_test_tests_sync_mutex_owned \
+-    tokio_test_tests_sync_notify \
+-    tokio_test_tests_sync_oneshot \
+-    tokio_test_tests_sync_rwlock \
+-    tokio_test_tests_sync_semaphore \
+-    tokio_test_tests_sync_semaphore_owned \
+-    tokio_test_tests_sync_watch \
+-    tokio_test_tests_task_abort \
+-    tokio_test_tests_task_blocking \
+-    tokio_test_tests_task_local \
+-    tokio_test_tests_task_local_set \
+-    tokio_test_tests_tcp_accept \
+-    tokio_test_tests_tcp_connect \
+-    tokio_test_tests_tcp_echo \
+-    tokio_test_tests_tcp_into_split \
+-    tokio_test_tests_tcp_into_std \
+-    tokio_test_tests_tcp_peek \
+-    tokio_test_tests_tcp_shutdown \
+-    tokio_test_tests_tcp_socket \
+-    tokio_test_tests_tcp_split \
+-    tokio_test_tests_time_rt \
+-    tokio_test_tests_udp \
+-    tokio_test_tests_uds_cred \
+-    tokio_test_tests_uds_split \
+-    tokio-test_test_tests_block_on \
+-    tokio-test_test_tests_io \
+-    tokio-test_test_tests_macros \
+-    unicode-xid_test_src_lib \
+-    update_engine_unittests \
+-    url_test_tests_data \
+-    url_test_tests_unit \
+-    vintf_object_test \
+-    wificond_unit_test \
+-    ziparchive-tests \
+-    GraphicBuffer_test \
+-    NeuralNetworksTest_mt_static \
+-    NeuralNetworksTest_operations \
+-    NeuralNetworksTest_static \
+-    NeuralNetworksTest_utils \
+-    SurfaceFlinger_test \
+-    lmkd_unit_test
+-
+-ifeq ($(BOARD_IS_AUTOMOTIVE), true)
+-native_tests += \
+-    libwatchdog_test \
+-    evsmanagerd_test \
+-    sv_2d_session_tests \
+-    sv_3d_session_tests
+-endif
+-
+-ifneq ($(strip $(BOARD_PERFSETUP_SCRIPT)),)
+-native_tests += perf-setup
+-endif
+diff --git a/build/tasks/tests/platform_test_list.mk b/build/tasks/tests/platform_test_list.mk
+index 5cb10eb..8b13789 100644
+--- a/build/tasks/tests/platform_test_list.mk
++++ b/build/tasks/tests/platform_test_list.mk
+@@ -1,124 +1 @@
+-platform_tests += \
+-    ActivityManagerPerfTests \
+-    ActivityManagerPerfTestsStubApp1 \
+-    ActivityManagerPerfTestsStubApp2 \
+-    ActivityManagerPerfTestsStubApp3 \
+-    ActivityManagerPerfTestsTestApp \
+-    AdServicesScenarioTests \
+-    AndroidTVJankTests \
+-    AndroidXComposeStartupApp \
+-    ApiDemos \
+-    AppCompatibilityTest \
+-    AppLaunch \
+-    AppTransitionTests \
+-    AutoLocTestApp \
+-    AutoLocVersionedTestApp_v1 \
+-    AutoLocVersionedTestApp_v2 \
+-    BackgroundDexOptServiceIntegrationTests \
+-    BandwidthEnforcementTest \
+-    BandwidthTests \
+-    BootHelperApp \
+-    BusinessCard \
+-    CalculatorFunctionalTests \
+-    CalendarTests \
+-    camera_client_test \
+-    camera_metadata_tests \
+-    CellBroadcastReceiverTests \
+-    ConnectivityManagerTest \
+-    ContactsTests \
+-    CtsCameraTestCases \
+-    CtsHardwareTestCases \
+-    DataIdleTest \
+-    Development \
+-    DeviceHealthChecks \
+-    DynamicCodeLoggerIntegrationTests \
+-    DialerJankTests \
+-    DownloadManagerTestApp \
+-    StubIME \
+-    ExternalLocAllPermsTestApp \
+-    ExternalLocTestApp \
+-    ExternalLocVersionedTestApp_v1 \
+-    ExternalLocVersionedTestApp_v2 \
+-    ExternalSharedPermsBTTestApp \
+-    ExternalSharedPermsDiffKeyTestApp \
+-    ExternalSharedPermsFLTestApp \
+-    ExternalSharedPermsTestApp \
+-    flatland \
+-    FrameworkPerf \
+-    FrameworkPermissionTests \
+-    FrameworksCoreTests \
+-    FrameworksMockingCoreTests \
+-    FrameworksPrivacyLibraryTests \
+-    FrameworksUtilTests \
+-    InternalLocTestApp \
+-    JankMicroBenchmarkTests \
+-    LauncherIconsApp \
+-    long_trace_binder_config.textproto \
+-    long_trace_config.textproto \
+-    MemoryUsage \
+-    MultiDexLegacyTestApp \
+-    MultiDexLegacyTestApp2 \
+-    MultiDexLegacyTestServices \
+-    MultiDexLegacyTestServicesTests \
+-    MultiDexLegacyVersionedTestApp_v1 \
+-    MultiDexLegacyVersionedTestApp_v2 \
+-    MultiDexLegacyVersionedTestApp_v3 \
+-    NoLocTestApp \
+-    NoLocVersionedTestApp_v1 \
+-    NoLocVersionedTestApp_v2 \
+-    OverviewFunctionalTests \
+-    perfetto_trace_processor_shell \
+-    PerformanceAppTest \
+-    PerformanceLaunch \
+-    PermissionFunctionalTests \
+-    PermissionTestAppMV1 \
+-    PermissionUtils \
+-    PlatformCommonScenarioTests \
+-    PowerPerfTest \
+-    SdkSandboxPerfScenarioTests \
+-    SettingsUITests \
+-    SimpleServiceTestApp1 \
+-    SimpleServiceTestApp2 \
+-    SimpleServiceTestApp3 \
+-    SimpleTestApp \
+-    sl4a \
+-    SmokeTest \
+-    SmokeTestApp \
+-    SysAppJankTestsWear \
+-    TouchLatencyJankTestWear \
+-    trace_config.textproto \
+-    trace_config_detailed.textproto \
+-    trace_config_detailed_heapdump.textproto \
+-    trace_config_experimental.textproto \
+-    trace_config_multi_user_cuj_tests.textproto \
+-    UbSystemUiJankTests \
+-    UbWebViewJankTests \
+-    UiBench \
+-    UiBenchJankTests \
+-    UiBenchJankTestsWear \
+-    UiBenchMicrobenchmark \
+-    UpdateExternalLocTestApp_v1_ext \
+-    UpdateExternalLocTestApp_v2_none \
+-    UpdateExtToIntLocTestApp_v1_ext \
+-    UpdateExtToIntLocTestApp_v2_int \
+-    uwb_snippet \
+-    VersatileTestApp_Auto \
+-    VersatileTestApp_External \
+-    VersatileTestApp_Internal \
+-    VersatileTestApp_None \
+-    VoiceInteraction \
+-    WifiStrengthScannerUtil \
+ 
+-ifneq ($(strip $(BOARD_PERFSETUP_SCRIPT)),)
+-platform_tests += perf-setup
+-endif
+-
+-ifneq ($(filter vsoc_arm vsoc_arm64 vsoc_x86 vsoc_x86_64, $(TARGET_BOARD_PLATFORM)),)
+-  platform_tests += \
+-    CuttlefishRilTests \
+-    CuttlefishWifiTests
+-endif
+-
+-ifeq ($(HOST_OS),linux)
+-platform_tests += root-canal
+-endif
+-- 
+2.43.0
+

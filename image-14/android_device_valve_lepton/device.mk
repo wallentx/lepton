@@ -236,3 +236,9 @@ PRODUCT_PRODUCT_PROPERTIES+= \
 
 PRODUCT_PACKAGES_REMOVE += init.waydroid.rc
 
+
+# device/google/cuttlefish is not synced (see 13-trim.xml); the only module that
+# needs it is platform_testing's automotive vsock proxy, so keep Soong out of there.
+PRODUCT_SOURCE_ROOT_DIRS += \
+    -platform_testing/tools/automotive/proxy \
+    -platform_testing/libraries/screenshot/deviceless/layoutlib/tests
