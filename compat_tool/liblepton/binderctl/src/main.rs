@@ -3,7 +3,7 @@
 
 use std::ffi::c_void;
 use std::fs::{create_dir_all, OpenOptions};
-use std::io::Error;
+use std::io::{Error, ErrorKind};
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
 
@@ -48,7 +48,14 @@ fn main() -> Result<(), String> {
         let mut dev = BinderfsDevice { name: [0; 256], major: 0, minor: 0 };
         dev.name[..name.len()].copy_from_slice(name.as_bytes());
         if unsafe { ioctl(ctl.as_raw_fd(), BINDER_CTL_ADD as _, &mut dev) } != 0 {
-            return Err(format!("{name}: {}", Error::last_os_error()));
+            let err = Error::last_os_error();
+            // A new binderfs mount already holds the devices listed in the binder
+            // driver's `devices` parameter, so an existing device is not an error.
+            if err.kind() == ErrorKind::AlreadyExists {
+                println!("{MOUNTPOINT}/{name} already exists");
+                continue;
+            }
+            return Err(format!("{name}: {err}"));
         }
         println!("{MOUNTPOINT}/{name} {}:{}", dev.major, dev.minor);
     }

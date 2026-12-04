@@ -153,50 +153,11 @@ prepare-rootfs-14-job:
     DEPENDENCIES_SCRIPT: install-prepare-rootfs-14-dependencies.sh
     PREPARE_SCRIPT: prepare-rootfs-14.sh
 
-# Build the binder kernel module for the runner
-# (Can be dropped if/when the runners support binderfs)
-pre-sysbake-job:
-  stage: build
-  image: debian:trixie
-  script: |
-    sed -i -e "s|Types\(.\) deb|Types\1 deb deb-src|g" /etc/apt/sources.list.d/debian.sources
-    apt update
-    apt-get install -y dpkg-dev git
-    apt-get build-dep -y linux
-    if ! apt-get install -y linux-headers-$(uname -r); then
-      echo 'Kernel version mismatch, ask @em and @pablo on discord to update the runner worker VM image. See https://gitlab.steamos.cloud/infrastructure/tasks/-/work_items/408'
-      exit 1
-    fi
-    git clone https://github.com/choff/anbox-modules
-    cd anbox-modules
-    git checkout 1434f1ebf74135a99d17e83f25d8e23908efc4cf
-    cd binder
-    KERNEL_SRC="/usr/lib/modules/`uname -r`/build"
-    KVER=$(uname -r)
-    if [[ ! -d "${KERNEL_SRC}" ]]; then
-        KVER=$(ls -1 /usr/lib/modules |head -n1)
-        KERNEL_SRC=/usr/lib/modules/${KVER}/build
-    fi
-    make KERNEL_SRC=${KERNEL_SRC}
-    echo 'Testing to make sure binder module is loadable'
-    if ! insmod binder_linux.ko; then
-      dmesg
-      uname -a
-      echo 'Unable to load binder module!'
-      exit 1
-    fi
-  artifacts:
-    paths:
-      - anbox-modules/binder/binder_linux.ko
-  tags:
-    - aarch64-linux-docker-privileged
-
 .sysbake-job:
   stage: build
   image: registry.gitlab.steamos.cloud/deckard/deckardos/holo/steamos-arm64-vr-sysimg-main:latest
   script:
-    - uname -a
-    - insmod anbox-modules/binder/binder_linux.ko devices=binder,hwbinder,vndbinder || { dmesg; exit 1; }
+    - modprobe binder_linux
     - "./.ci_scripts/${SYSBAKE_DEPENDENCIES_SCRIPT}"
     - mount --make-rshared /
     - mkdir -p /run/user
@@ -210,6 +171,8 @@ pre-sysbake-job:
     - chown steamos:steamos -R /home/steamos
     - mkdir -p /run/user/$(id -u steamos)
     - chown steamos:steamos -R /run/user/$(id -u steamos)
+    - runuser -u steamos -- bash -c "umask"
+    - umask 0022
     - runuser -u steamos -- bash -c "./.ci_scripts/${SYSBAKE_SCRIPT}"
   variables:
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
@@ -231,14 +194,12 @@ pre-sysbake-job:
 sysbake-job:
   extends: .sysbake-job
   needs:
-    - pre-sysbake-job
     - build-compat-tool-job
     - prepare-rootfs-job
 
 sysbake-14-job:
   extends: .sysbake-job
   needs:
-    - pre-sysbake-job
     - build-compat-tool-job
     - prepare-rootfs-14-job
   variables:
@@ -275,8 +236,7 @@ build-test-apk-job:
         SHARD: [13]
   image: registry.gitlab.steamos.cloud/deckard/deckardos/holo/steamos-arm64-vr-sysimg-main:latest
   script:
-    - uname -a
-    - insmod anbox-modules/binder/binder_linux.ko devices=binder,hwbinder,vndbinder || { dmesg; exit 1; }
+    - modprobe binder_linux
     - ./.ci_scripts/install-tests-dependencies.sh
     - mount --make-rshared /
     - mkdir -p /run/user
@@ -308,7 +268,6 @@ build-test-apk-job:
 tests-job:
   extends: .tests-job
   needs:
-    - pre-sysbake-job
     - sysbake-job
     - build-compat-tool-job
     - prepare-rootfs-job
@@ -317,7 +276,6 @@ tests-job:
 tests-14-job:
   extends: .tests-job
   needs:
-    - pre-sysbake-job
     - sysbake-14-job
     - build-compat-tool-job
     - prepare-rootfs-14-job
