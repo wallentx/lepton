@@ -1,13 +1,13 @@
 #!/bin/bash
 
 CI_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
-IMAGE_ROOT_DIR="${CI_DIR}/../image-11"
+REPO_ROOT="${CI_DIR}/.."
 
 mv ~/.bashrc ~/.bashrc-original
 echo "export USER_NAME=\"SteamOS Lepton Builder\"" > ~/.bashrc
 echo "export USER_MAIL=\"lepton-builder@steamos.cloud\"" >> ~/.bashrc
 
-cat "${IMAGE_ROOT_DIR}/.buildscripts/valve_bashrc.preamble" >> ~/.bashrc
+cat "${REPO_ROOT}/buildscripts/valve_bashrc.preamble" >> ~/.bashrc
 cat ~/.bashrc-original >> ~/.bashrc
 
 apt-get -qq update && \

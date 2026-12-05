@@ -1,6 +1,8 @@
 #!/bin/bash
 
-ROOT_DIR="$(dirname "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )" )"
+# Run a command (or an interactive shell) in this image's builder container. The
+# repository is mounted at /workspace, the working directory is the image directory.
+source "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )/common.sh"
 
 PODMAN_ARGS=(
     # Consistent hostname helps avoid invalidating build artifacts from container to container
@@ -13,17 +15,18 @@ PODMAN_ARGS=(
     -it
 
     # Mount this directory in and start in that directory
-    -v ${ROOT_DIR}:/workspace
-    -w /workspace
+    -v "${REPO_ROOT}":/workspace
+    -w "/workspace/${IMAGE_NAME}"
+    --env IMAGE_DIR="/workspace/${IMAGE_NAME}"
 )
 
 # Make sure we can use the host ssh keys for "repo sync":
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
     echo "Using host ssh agent during repo sync!"
-    mkdir -p "${ROOT_DIR}/.buildscripts/root"
+    mkdir -p "${STATE_DIR}/root"
 
     # The github config is here because sometimes github ratelimits unauthenticated users
-    cat <<'EOF' > "${ROOT_DIR}/.buildscripts/root/.gitconfig"
+    cat <<'EOF' > "${STATE_DIR}/root/.gitconfig"
     [url "git@gitlab.steamos.cloud:"]
         insteadOf = https://gitlab.steamos.cloud/
     [url "git@github.com:"]
@@ -31,32 +34,32 @@ if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
     [url "git@gitlab.com:"]
         insteadOf = https://gitlab.com/
 EOF
-    mkdir -p "${ROOT_DIR}/.buildscripts/root/.ssh"
-    ssh-keyscan -H gitlab.steamos.cloud > "${ROOT_DIR}/.buildscripts/root/.ssh/known_hosts"
-    ssh-keyscan -H gitlab.com >> "${ROOT_DIR}/.buildscripts/root/.ssh/known_hosts"
-    ssh-keyscan -H github.com >> "${ROOT_DIR}/.buildscripts/root/.ssh/known_hosts"
-    chmod 0600 ${ROOT_DIR}/.buildscripts/root/.ssh/known_hosts
-    chmod 0700 "${ROOT_DIR}/.buildscripts/root/.ssh"
+    mkdir -p "${STATE_DIR}/root/.ssh"
+    ssh-keyscan -H gitlab.steamos.cloud > "${STATE_DIR}/root/.ssh/known_hosts"
+    ssh-keyscan -H gitlab.com >> "${STATE_DIR}/root/.ssh/known_hosts"
+    ssh-keyscan -H github.com >> "${STATE_DIR}/root/.ssh/known_hosts"
+    chmod 0600 ${STATE_DIR}/root/.ssh/known_hosts
+    chmod 0700 "${STATE_DIR}/root/.ssh"
 
     # Not sure if this is useful
-    cat "${HOME}/.gitconfig" >> "${ROOT_DIR}/.buildscripts/root/.gitconfig"
+    cat "${HOME}/.gitconfig" >> "${STATE_DIR}/root/.gitconfig"
 
     # .gitconfig needs to be writeable and mounting the file itself results in EBUSY
-    PODMAN_ARGS+=( -v ${ROOT_DIR}/.buildscripts/root:/root:rw,U )
+    PODMAN_ARGS+=( -v ${STATE_DIR}/root:/root:rw,U )
     PODMAN_ARGS+=( -v $SSH_AUTH_SOCK:/root/ssh-agent )
     PODMAN_ARGS+=( --env SSH_AUTH_SOCK=/root/ssh-agent )
     PODMAN_ARGS+=( -v ${HOME}/.ssh:/root/.ssh:ro )
 fi
 
-if [[ -f "${ROOT_DIR}/.buildscripts/.bashrc" ]]; then
+if [[ -f "${STATE_DIR}/.bashrc" ]]; then
     # Mount our `.bashrc` file in as `~/.bashrc`, if it exists
     # This doesn't exist at first and must be baked.
-    PODMAN_ARGS+=( -v ${ROOT_DIR}/.buildscripts/.bashrc:/root/.bashrc:ro )
+    PODMAN_ARGS+=( -v ${STATE_DIR}/.bashrc:/root/.bashrc:ro )
 fi
 
 PODMAN_ARGS+=( 
     # Use this image to build
-    lepton-builder:latest
+    "${BUILDER_IMAGE}:latest"
 
     # Start bash
     /bin/bash -l

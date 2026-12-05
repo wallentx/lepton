@@ -2,7 +2,7 @@
 
 PROJECT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 
-"${PROJECT_DIR}/../image-11/.buildscripts/build_image.sh" --ci
+IMAGE_DIR=image-11 "${PROJECT_DIR}/../buildscripts/build_image.sh" --ci
 
 LEPTON_ROOTFS_VERSION="$(git describe --tags --always)"
 

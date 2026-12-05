@@ -6,8 +6,9 @@ FROM ubuntu:22.04@sha256:0e5e4a57c2499249aafc3b40fcd541e9a456aab7296681a3994d631
 ENV DEBIAN_FRONTEND noninteractive
 ENV USER root
 
-# Install dependencies
-RUN /workdir/.ci_scripts/install-build-rootfs-11-dependencies.sh
+# Install dependencies (ANDROID_VERSION comes from the image's image.conf, see buildscripts/do_build.sh)
+ARG ANDROID_VERSION
+RUN /workdir/.ci_scripts/install-build-rootfs-${ANDROID_VERSION}-dependencies.sh
 
 # Set the work directory
 ########################

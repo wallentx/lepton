@@ -2,12 +2,13 @@
 
 set -euo pipefail
 
-IMAGE_DIR="$(dirname "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )" )"
-OUTPUT_DIR="$(dirname "${IMAGE_DIR}")/compat_tool/images"
+source "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )/common.sh"
+
+OUTPUT_DIR="${REPO_ROOT}/compat_tool/images"
 
 for IMG_FILE in system.img vendor.img; do
     if [[ ! -f "${IMAGE_DIR}/${IMG_FILE}" ]]; then
-        echo "ERROR: Cannot find ${IMG_FILE!}" >&2
+        echo "ERROR: Cannot find ${IMG_FILE}" >&2
         exit 1
     fi
 done
@@ -62,14 +63,18 @@ function flatten_apexes()
     done
 }
 
-pushd "${OUTPUT_DIR}"/rootfs/system/apex >/dev/null
-flatten_apexes
-popd >/dev/null
+if [[ "${FLATTEN_APEXES}" == "true" ]]; then
+    pushd "${OUTPUT_DIR}"/rootfs/system/apex >/dev/null
+    flatten_apexes
+    popd >/dev/null
 
-pushd "${OUTPUT_DIR}"/rootfs/vendor/apex >/dev/null
-flatten_apexes
-popd >/dev/null
+    pushd "${OUTPUT_DIR}"/rootfs/vendor/apex >/dev/null
+    flatten_apexes
+    popd >/dev/null
+fi
 
-find "${OUTPUT_DIR}" -type f -iname '*Bluetooth*.apk' -delete
+if [[ "${REMOVE_BLUETOOTH_APKS}" == "true" ]]; then
+    find "${OUTPUT_DIR}" -type f -iname '*Bluetooth*.apk' -delete
+fi
 
 echo "Done!"

@@ -3,7 +3,7 @@
 CI_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 PROJECT_DIR="${CI_DIR}/../"
 
-"${PROJECT_DIR}/image-11/.buildscripts/package_rootfs.sh"
+IMAGE_DIR=image-11 "${PROJECT_DIR}/buildscripts/package_rootfs.sh"
 
 mkdir -p install-rootfs/images/rootfs
 cp -ra "${PROJECT_DIR}"/compat_tool/images/rootfs/* install-rootfs/images/rootfs

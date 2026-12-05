@@ -1,23 +1,21 @@
 #!/bin/bash
+#
+# Initialize/update the Android source checkout in ${IMAGE_DIR}/output with repo.
 
 set -eo pipefail
 
-ROOT_DIR="$(dirname "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )" )"
+source "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )/common.sh"
 
 IS_CI=false
 if [[ "${1:-}" == "--ci" ]]; then
     IS_CI=true
+    shift
 fi
 
-if [ ! -f /run/.containerenv ] && [ ! -f /.dockerenv ]; then
-    echo "You must run me inside podman or docker! I do things to git config --global and such, you REALLY don't want me touching your stuff."
-    exit 1
-fi
+require_container
 
-
-# Initialize/Update repositories with `repo`
-mkdir -p "${ROOT_DIR}/output"
-pushd "${ROOT_DIR}/output" >/dev/null
+mkdir -p "${IMAGE_DIR}/output"
+pushd "${IMAGE_DIR}/output" >/dev/null
     REPO_INIT_ARGS=
     if [[ "$IS_CI" == "true" ]]; then
         # CI always starts from a clean checkout and builds once: fetch only the
@@ -29,15 +27,16 @@ pushd "${ROOT_DIR}/output" >/dev/null
     if [[ -f .repo/manifest.xml ]]; then
         repo forall -c 'git reset --hard ; git clean -ffdx' || true
     else
-        repo init $REPO_INIT_ARGS -u https://github.com/LineageOS/android.git -b lineage-18.1 --git-lfs
+        repo init $REPO_INIT_ARGS -u "${MANIFEST_URL}" -b "${MANIFEST_BRANCH}" "${REPO_INIT_EXTRA_ARGS[@]}" --git-lfs
     fi
 
-    mkdir -p "${ROOT_DIR}"/output/.repo/local_manifests
-    cp "${ROOT_DIR}"/android_vendor_waydroid/manifest_scripts/manifests-30/*.xml "${ROOT_DIR}"/output/.repo/local_manifests
-    cp "${ROOT_DIR}"/android_vendor_valve/manifest_scripts/manifests-30/*.xml "${ROOT_DIR}"/output/.repo/local_manifests
+    mkdir -p .repo/local_manifests
+    for dir in "${LOCAL_MANIFEST_DIRS[@]}"; do
+        cp "${IMAGE_DIR}/${dir}"/*.xml .repo/local_manifests
+    done
 
     # From here on out, use the repo that it itself downloads
-    REPO=${ROOT_DIR}/output/.repo/repo/repo
+    REPO="${IMAGE_DIR}/output/.repo/repo/repo"
 
     REPO_SYNC_ARGS=
     if [[ "$IS_CI" == "true" ]]; then
