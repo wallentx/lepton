@@ -62,13 +62,11 @@ function prepare_baked_data_for_removal()
     local DATA_DIR="$(data_mount_path $@)"
     if [[ -d "${DATA_DIR}" ]]; then
         chmod -R 700 "${DATA_DIR}"
-        rm -rf "${DATA_DIR}"
     fi
 
     local APPDATA_DIR="$(app_datadir $@)"
     if [[ -d "${APPDATA_DIR}" ]]; then
         chmod -R 700 "${APPDATA_DIR}"
-        rm -rf "${APPDATA_DIR}"
     fi
 }
 
