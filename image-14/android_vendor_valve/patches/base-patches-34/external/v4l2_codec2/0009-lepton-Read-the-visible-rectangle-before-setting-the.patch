@@ -1,0 +1,49 @@
+From afeab2297fbfbc52ccbe855d8d63221ebe972589 Mon Sep 17 00:00:00 2001
+From: Philippa Day <phileday@yahoo.co.uk>
+Date: Thu, 3 Dec 2026 19:14:29 +0000
+Subject: [PATCH] lepton: Read the visible rectangle before setting the capture
+ format.
+
+For H.264 and HEVC streams whose height isn't a multiple of 16, the Frame's Iris driver
+(SteamOS kernel 7.2) reports the stream's crop at the source change (VIDIOC_G_SELECTION gives
+1920x1080 for 1080p), but VIDIOC_S_FMT on the capture queue replaces it with the coded size
+(1920x1088). startOutputQueue() set the capture format first and read the visible rectangle
+after it, so MediaCodec was told the picture is 1920x1088 (800x608 for 800x600) and players
+could show the padding rows. VP9 keeps its crop either way.
+
+Read the visible rectangle before setupOutputFormat(), and fall back to reading it after, as
+before, if it doesn't fit in the final coded size.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ v4l2/V4L2Decoder.cpp | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index dbf689d..db5d430 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -362,6 +362,9 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
+     }
+ 
+     const ui::Size codedSize(format->fmt.pix_mp.width, format->fmt.pix_mp.height);
++    // Read the visible rectangle before setting the capture format: for H.264 and HEVC, Iris replaces the
++    // stream's crop with the coded size on VIDIOC_S_FMT, so a 1080p stream would report 1920x1088.
++    const Rect visibleRect = getVisibleRect(codedSize);
+     if (!setupOutputFormat(codedSize, format->fmt.pix_mp.pixelformat)) {
+         return false;
+     }
+@@ -371,7 +374,9 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
+         return false;
+     }
+     mCodedSize.set(adjustedFormat->fmt.pix_mp.width, adjustedFormat->fmt.pix_mp.height);
+-    mVisibleRect = getVisibleRect(mCodedSize);
++    mVisibleRect = contains(Rect(mCodedSize.width, mCodedSize.height), visibleRect)
++                           ? visibleRect
++                           : getVisibleRect(mCodedSize);
+ 
+     ALOGI("Need %zu output buffers. coded size: %s, visible rect: %s", *numOutputBuffers,
+           toString(mCodedSize).c_str(), toString(mVisibleRect).c_str());
+-- 
+2.34.1
+

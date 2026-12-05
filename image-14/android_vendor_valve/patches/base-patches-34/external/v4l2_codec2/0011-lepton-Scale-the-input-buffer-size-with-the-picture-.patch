@@ -1,0 +1,71 @@
+From 037f2d7a77da8c6f19e4053a0ef250346ac0e758 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Wed, 25 Nov 2026 17:41:38 +0200
+Subject: [PATCH] lepton: Scale the input buffer size with the picture size.
+
+Above 1080p every stream got 64MB input buffers (4 * 16MB). For a 5760x2880 stream the client's
+input slots then took about 460MB, CCodec couldn't allocate all of them ("cannot allocate memory
+for all slots, only 2 buffers allocated") and VLC got errors back from MediaCodec ("client does not
+own the buffer").
+
+Use three quarters of the picture's area in bytes instead, at least 16MB and at most 32MB: 16MB up
+to 5760x2880, about 21MB for 7680x3840. Bitstream buffers are copied into Iris's own input buffers,
+which fail the session cleanly if a frame doesn't fit.
+---
+ components/DecodeInterface.cpp | 31 +++++++++++++------------------
+ 1 file changed, 13 insertions(+), 18 deletions(-)
+
+diff --git a/components/DecodeInterface.cpp b/components/DecodeInterface.cpp
+index db560db..72ff0d3 100644
+--- a/components/DecodeInterface.cpp
++++ b/components/DecodeInterface.cpp
+@@ -7,6 +7,8 @@
+ 
+ #include <v4l2_codec2/components/DecodeInterface.h>
+ 
++#include <algorithm>
++
+ #include <C2PlatformSupport.h>
+ #include <SimpleC2Interface.h>
+ #include <android/hardware/graphics/common/1.0/types.h>
+@@ -19,26 +21,19 @@
+ namespace android {
+ namespace {
+ 
+-constexpr size_t k1080pArea = 1920 * 1088;
+-constexpr size_t k4KArea = 3840 * 2160;
+-// Input bitstream buffer size for up to 1080p streams.
+-// Set it to 2MB since it is possible for the encoded bitstream to exceed the size of 1MB
+-// when using higher bitrates, like 1Mb/s on slower devices. Also, this brings up compability
+-// with the Chrome browser as it is using 2MB buffer size for a 1080p stream, ref:
+-// https://source.chromium.org/chromium/chromium/src/+/main:media/gpu/gpu_video_encode_accelerator_helpers.cc;l=25
++// Input bitstream buffer size for up to 1080p streams, and the smallest size used for any stream.
+ constexpr size_t kInputBufferSizeFor1080p = 16 * 1024 * 1024;  // 16MB
+-// Input bitstream buffer size for up to 4k streams.
+-constexpr size_t kInputBufferSizeFor4K = 4 * kInputBufferSizeFor1080p;
+-
++// Largest input bitstream buffer size.
++constexpr size_t kMaxInputBufferSize = 32 * 1024 * 1024;  // 32MB
++
++// Lepton: scale the input buffer with the picture size instead of jumping to 4 * 16MB above 1080p.
++// Upstream gave every stream above 1080p 64MB input buffers, about 460MB for the client's input
++// slots at 5760x2880, and the client then couldn't allocate them all ("cannot allocate memory for
++// all slots"). Three quarters of the picture's area in bytes (half a raw YUV 4:2:0 frame) is far
++// more than any frame of a real stream needs.
++// Up to 4K -> 16MB, 5760x2880 -> 16MB, 7680x3840 -> ~21MB, 8192x8192 -> 32MB.
+ size_t calculateInputBufferSize(size_t area) {
+-    if (area > k4KArea) {
+-        ALOGW("Input buffer size for video size (%zu) larger than 4K (%zu) might be too small.",
+-              area, k4KArea);
+-    }
+-
+-    // Enlarge the input buffer for 4k video
+-    if (area > k1080pArea) return kInputBufferSizeFor4K;
+-    return kInputBufferSizeFor1080p;
++    return std::clamp(area * 3 / 4, kInputBufferSizeFor1080p, kMaxInputBufferSize);
+ }
+ }  // namespace
+ 
+-- 
+2.34.1
+

@@ -1,0 +1,56 @@
+From 8586f6b421b3c91c69a4640a272b2ae0f607606d Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Thu, 3 Dec 2026 16:25:57 +0000
+Subject: [PATCH] lepton: Don't crash the codec service on unexpected buffers.
+
+serviceDeviceTask() only ALOG_ASSERTs that a dequeued capture buffer is in mFrameAtDevice, and
+ALOG_ASSERT is compiled out in release builds, so a buffer that isn't there (Iris rejecting a
+session, e.g. "current session not supported(-12)" when its macroblock budget is used up by other
+sessions) dereferenced end() and crashed the whole codec2 service with SIGSEGV, killing every other
+decoder session with it. Fail just this session instead.
+
+The bitstream copy into MMAP input buffers didn't check the size of the input buffer, so a
+bitstream larger than the buffer size Iris chose for the input format would write past the mapping.
+Fail the session instead.
+---
+ v4l2/V4L2Decoder.cpp | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index ca9e0cc..e324b44 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -592,6 +592,13 @@ void V4L2Decoder::pumpDecodeRequest() {
+                 onError();
+                 return;
+             }
++            if (request.buffer->size > inputBuffer->getPlaneSize(0)) {
++                ALOGE("%s(): bitstream (%zu bytes) is larger than input buffer %zu (%zu bytes)",
++                      __func__, request.buffer->size, inputBuffer->bufferId(),
++                      inputBuffer->getPlaneSize(0));
++                onError();
++                return;
++            }
+             // The view starts at the block's offset, which is request.buffer->offset.
+             memcpy(dst, view.data(), request.buffer->size);
+             inputBuffer->setPlaneDataOffset(0, 0);
+@@ -748,8 +755,14 @@ void V4L2Decoder::serviceDeviceTask(bool event) {
+         // Get the corresponding VideoFrame of the dequeued buffer.
+         auto it = mFrameAtDevice.find(bufferId);
+         if (it == mFrameAtDevice.end() && isLast) continue;
+-        ALOG_ASSERT(it != mFrameAtDevice.end(), "buffer %zu is not found at mFrameAtDevice",
+-                    bufferId);
++        if (it == mFrameAtDevice.end()) {
++            // ALOG_ASSERT is compiled out in release builds; dereferencing end() here would
++            // crash the whole codec2 service, taking every other decoder session down with it.
++            ALOGE("%s(): buffer %zu (bitstreamId=%d, bytesused=%zu) not found at mFrameAtDevice",
++                  __func__, bufferId, bitstreamId, bytesUsed);
++            onError();
++            return;
++        }
+         auto frame = std::move(it->second);
+         mFrameAtDevice.erase(it);
+ 
+-- 
+2.34.1
+

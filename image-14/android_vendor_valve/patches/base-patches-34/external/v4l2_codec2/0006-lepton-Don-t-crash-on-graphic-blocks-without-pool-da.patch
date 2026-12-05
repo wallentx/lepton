@@ -1,0 +1,33 @@
+From d662da9bb8081d7e4344b1042d2f882f8efbb62e Mon Sep 17 00:00:00 2001
+From: Philippa Day <phileday@yahoo.co.uk>
+Date: Mon, 30 Nov 2026 19:05:45 +0000
+Subject: [PATCH 09/11] lepton: Don't crash on graphic blocks without pool
+ data.
+
+In ByteBuffer mode, with debug.stagefright.c2-poolmask lacking the GRALLOC bit, the output pool is a
+C2BasicGraphicBlockPool whose blocks have no _C2BlockPoolData, and getBufferIdFromGraphicBlock
+dereferenced null on the VideoFramePool fetch thread, taking the whole codec service down.
+---
+ components/VideoFramePool.cpp | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/components/VideoFramePool.cpp b/components/VideoFramePool.cpp
+index 10bf4a6..ab151da 100644
+--- a/components/VideoFramePool.cpp
++++ b/components/VideoFramePool.cpp
+@@ -48,6 +48,12 @@ std::optional<uint32_t> VideoFramePool::getBufferIdFromGraphicBlock(C2BlockPool&
+     case V4L2AllocatorId::SECURE_LINEAR: {
+         std::shared_ptr<_C2BlockPoolData> blockPoolData =
+                 _C2BlockFactory::GetGraphicBlockPoolData(block);
++        // A block from C2BasicGraphicBlockPool (ByteBuffer mode when the GRALLOC bit is missing
++        // from debug.stagefright.c2-poolmask) has no pool data: fail cleanly instead of crashing.
++        if (!blockPoolData) {
++            ALOGE("Obtained C2GraphicBlock has no pool data (not bufferpool-backed).");
++            return std::nullopt;
++        }
+         if (blockPoolData->getType() != _C2BlockPoolData::TYPE_BUFFERPOOL) {
+             ALOGE("Obtained C2GraphicBlock is not bufferpool-backed.");
+             return std::nullopt;
+-- 
+2.53.0
+

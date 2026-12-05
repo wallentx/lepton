@@ -1,0 +1,56 @@
+From 3a24814705ab95424a7c1a0225787691d9552a2b Mon Sep 17 00:00:00 2001
+From: Philippa Day <phileday@yahoo.co.uk>
+Date: Wed, 2 Dec 2026 13:40:39 +0000
+Subject: [PATCH 11/11] lepton: Ask for P010 when Iris requests Q10C for a
+ 10-bit stream.
+
+For a 10-bit stream Iris requests its compressed 10-bit format, Q10C, which the HAL doesn't support. The
+HAL then took the first format the driver lists that it does support, NV12, so HEVC Main10 was decoded into
+8-bit buffers and showed up all pink in Whirligig on the Steam Frame. Request P010 instead, and log the
+output format chosen.
+---
+ v4l2/V4L2Decoder.cpp | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 0b887e1..cbf1fb2 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -34,6 +34,9 @@ namespace {
+ // Extra buffers for transmitting in the whole video pipeline.
+ constexpr size_t kNumExtraOutputBuffers = 4;
+ 
++// Iris's compressed 10-bit format, which this HAL can't use. Not in the Android 11 headers.
++constexpr uint32_t kFourccQ10C = 'Q' | ('1' << 8) | ('0' << 16) | ('C' << 24);
++
+ // Lepton: Iris reports "data corrupt" for many bitstream buffers queued as the client's dmabufs (minigbm msm
+ // BLOB buffers), most often at 1080p and below; FFmpeg, which copies into driver-allocated buffers, gets none
+ // for the same files. So copy each bitstream into an MMAP input buffer.
+@@ -862,6 +865,16 @@ bool V4L2Decoder::setupOutputFormat(const ui::Size& size, const uint32_t request
+         }
+         ALOGD("Decoder requested pixel format %s is not supported, skipping...",
+               fourccToString(requestedpixfmt).c_str());
++        // Lepton: for 10-bit streams Iris asks for Q10C. The loop below would then take the first
++        // format the driver lists, NV12, and the 10-bit picture comes out with wrong colours (pink).
++        // Ask for P010, Iris's uncompressed 10-bit format, instead.
++        if (requestedpixfmt == kFourccQ10C) {
++            if (mOutputQueue->setFormat(Fourcc::P010, size, 0) != std::nullopt) {
++                ALOGI("10-bit stream: output format P010 (the decoder asked for Q10C)");
++                return true;
++            }
++            ALOGW("10-bit stream: the decoder refused P010");
++        }
+     }
+ 
+     for (const uint32_t& pixfmt :
+@@ -873,6 +886,7 @@ bool V4L2Decoder::setupOutputFormat(const ui::Size& size, const uint32_t request
+         }
+ 
+         if (mOutputQueue->setFormat(pixfmt, size, 0) != std::nullopt) {
++            ALOGI("Output format %s", fourccToString(pixfmt).c_str());
+             return true;
+         }
+     }
+-- 
+2.53.0
+
