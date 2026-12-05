@@ -502,6 +502,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "mdns-sd"
 version = "0.22.1"
+source = "git+https://github.com/keepsimple1/mdns-sd?rev=7f860100ae5205a5be4ea8d80c38d860e1bd63b1#7f860100ae5205a5be4ea8d80c38d860e1bd63b1"
 dependencies = [
  "fastrand",
  "flume",

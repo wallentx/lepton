@@ -10,11 +10,10 @@ mdns-sd = { version = "0.22.1", default-features = false }
 signal-hook = "0.4.5"
 zbus = "5.19.0"
 
-# mdns-sd 0.22.1 from crates.io with the patches in patches/ applied by the Makefile: answer
-# queries for any record type for service types, which adb sends
-# (https://github.com/keepsimple1/mdns-sd/pull/565). Drop this once it is released.
+# mdns-sd with the fix to answer queries for any record type for service types, which adb sends
+# (https://github.com/keepsimple1/mdns-sd/pull/568). Drop this once it is released.
 [patch.crates-io]
-mdns-sd = { path = "target/mdns-sd" }
+mdns-sd = { git = "https://github.com/keepsimple1/mdns-sd", rev = "7f860100ae5205a5be4ea8d80c38d860e1bd63b1" }
 
 # Try to make this as small on disk as possible
 [profile.release]
