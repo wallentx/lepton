@@ -33,6 +33,47 @@ function podman_subnet()
     print "${ip%.*}"
 }
 
+# The IPv6 address of the container's eth0, chosen like podman_ip: the label of
+# a running context, then the host's own address. Prints nothing if the host
+# has no IPv6, in which case the container stays IPv4-only.
+function podman_ipv6()
+{
+    if [[ ! -d /proc/sys/net/ipv6 ]]; then
+        return 0
+    fi
+
+    local PODMAN_IPV6="$(podman inspect -f '{{ index .Config.Labels "IP6" }}' "lepton-${1:-${LEPTON_CONTEXT}}" 2>/dev/null || true)"
+    if [[ -n "${PODMAN_IPV6}" ]] && [[ "${PODMAN_IPV6}" != "<no value>" ]]; then
+        print "${PODMAN_IPV6}"
+        return 0
+    fi
+
+    # Attempt to use the same IP as the default route so that applications that
+    # lookup their own IP have a shareable value
+    PODMAN_IPV6="$(ip -6 route get 2001:4860:4860::8888 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}' || true)"
+    if [[ -n "${PODMAN_IPV6}" ]]; then
+        print "${PODMAN_IPV6}"
+        return 0
+    fi
+
+    # Without an IPv6 default route, use the host's first stable global
+    # address, e.g. the one on a USB network link to a development machine.
+    PODMAN_IPV6="$(ip -6 -o addr show scope global primary -deprecated -tentative 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4; exit}' || true)"
+    if [[ -n "${PODMAN_IPV6}" ]]; then
+        print "${PODMAN_IPV6}"
+        return 0
+    fi
+
+    # Fallback: a unique local address, only reachable from this host
+    print "fd4c:6570:746f:6e00::$(printf "%x" "$(($(lepton_port_offset) + 2))")"
+}
+
+# Prefix length used for the container's IPv6 address
+function podman_ipv6_prefix_length()
+{
+    print 64
+}
+
 function lepton_port_offset()
 {
     if [[ "${LEPTON_PORT_OFFSET:-}" == "" ]]; then
@@ -83,12 +124,21 @@ function podman_network_options()
     # This is how the network interface will be named inside the container.
     PODMAN_NETWORK_OPTIONS+="-I eth0"
 
-    # For simplicity use IPv4
-    PODMAN_NETWORK_OPTIONS+=" --ipv4-only"
-    PODMAN_NETWORK_OPTIONS+=" --no-ndp"
-
     # The address of the network interface inside the container
     PODMAN_NETWORK_OPTIONS+=" -a $(podman_ip)"
+
+    local PODMAN_IPV6="$(podman_ipv6)"
+    if [[ -n "${PODMAN_IPV6}" ]]; then
+        # Android's static ethernet configuration (ipconfig.txt) is IPv4 only,
+        # keep_container_ipv6 puts this address on eth0. NDP stays enabled so
+        # the container can resolve its neighbours, but without router
+        # advertisements, so Android doesn't configure IPv6 on its own.
+        PODMAN_NETWORK_OPTIONS+=" -a ${PODMAN_IPV6}"
+        PODMAN_NETWORK_OPTIONS+=" --no-ra"
+    else
+        PODMAN_NETWORK_OPTIONS+=" --ipv4-only"
+        PODMAN_NETWORK_OPTIONS+=" --no-ndp"
+    fi
 
     # The gateway that the network inside the container expects
     PODMAN_NETWORK_OPTIONS+=" -g $(podman_subnet).1"
@@ -130,6 +180,34 @@ function setup_podman_network()
         podman_cmdline "$(podman_network_options)"
         podman_cmdline "--add-host=host.containers.internal:$(podman_subnet).1"
     fi
+}
+
+# Android's IpClient turns IPv6 off and on again on eth0 whenever it starts
+# provisioning it, which removes every IPv6 address on it, and ipconfig.txt
+# can't carry an IPv6 address. Watch eth0's addresses from inside the container
+# and put ours back whenever it is missing. Returns when the container stops.
+function keep_container_ipv6()
+{
+    local CONTEXT="${1:-${LEPTON_CONTEXT}}"
+    local PODMAN_IPV6="$(podman_ipv6 "${CONTEXT}")"
+    if [[ -z "${PODMAN_IPV6}" ]]; then
+        return 0
+    fi
+
+    podman wait --condition=running "lepton-${CONTEXT}" >/dev/null 2>&1 || return 0
+
+    LEPTON_CONTEXT="${CONTEXT}" podman_attach_no_context_check --no-term sh -c '
+        ensure() {
+            ip -6 addr show dev eth0 | grep -qF "inet6 $1 " ||
+                ip -6 addr add "$1" dev eth0 nodad 2>/dev/null
+        }
+        ensure "$1"
+        ip -6 monitor address | while read -r line; do
+            case "$line" in
+                *" eth0 "*) ensure "$1" ;;
+            esac
+        done
+    ' sh "${PODMAN_IPV6}/$(podman_ipv6_prefix_length)" </dev/null >/dev/null 2>&1 || true
 }
 
 # Note; cannot write strings longer than 255 characters :P
