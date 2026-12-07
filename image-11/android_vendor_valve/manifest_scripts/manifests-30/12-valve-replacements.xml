@@ -4,5 +4,5 @@
   <project path="external/vulkan-headers" name="frame-public/android-vulkan-headers" remote="steamos_cloud" revision="vulkan-1.3" />
 
   <!-- v4l2 codecs -->
-  <project path="external/v4l2_codec2" name="LineageOS/android_external_v4l2_codec2" remote="ghub" revision="refs/heads/lineage-24.0" />
+  <project path="external/v4l2_codec2" name="LineageOS/android_external_v4l2_codec2" remote="ghub" revision="6685af1c65467d0b550d7b904418f65059bc3cbb" upstream="refs/heads/lineage-24.0" />
 </manifest>
