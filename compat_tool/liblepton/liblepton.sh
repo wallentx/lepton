@@ -233,6 +233,7 @@ function start_container()
             --label STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-}" \
             --label PREFIX="${LEPTON_PREFIX:-}" \
             --label IP="$(podman_ip)" \
+            --label IP6="$(podman_ipv6)" \
             --rootfs "${ROOTFS}":O \
                 /init
     ) &
@@ -253,6 +254,14 @@ function start_container()
     # When the container has been created, we can safely unlock, since the
     # labels will be inspectable.
     unlock_lepton
+
+    if ! is_sysbake; then
+        (
+            uninherit_lepton_lock
+
+            keep_container_ipv6 "${CONTEXT}"
+        ) &
+    fi
 
     ONBOOT_PATH="/data/lepton-onboot"
 
