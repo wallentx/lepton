@@ -36,7 +36,7 @@ fi
 
 echo "PREVIOUS_TAG=$PREVIOUS_TAG"
 
-if git diff --quiet "$PREVIOUS_TAG" "$TAG" -- image .ci_scripts/build-rootfs.sh .ci_scripts/install-build-rootfs-dependencies.sh; then
+if git diff --quiet "$PREVIOUS_TAG" "$TAG" -- image .ci_scripts/build-rootfs-11.sh .ci_scripts/install-build-rootfs-11-dependencies.sh; then
   echo "RESULT: no rootfs changes, would NOT rebuild / would reuse $PREVIOUS_TAG"
 else
   echo "RESULT: rootfs changes found, WOULD rebuild"

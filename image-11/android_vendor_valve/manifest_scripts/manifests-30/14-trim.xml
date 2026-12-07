@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Waydroid add-ons lepton does not use: LLVM is only needed for llvmpipe/swrast/i915/r300 mesa
+       drivers (lepton builds zink + freedreno); ffmpeg/stagefright-plugins/libva only for x86 targets;
+       Boringdroid apps are overridden by RemovePackages -->
+  <remove-project name="WayDroid/android_external_llvm-project" />
+  <remove-project name="WayDroid/android_external_ffmpeg" />
+  <remove-project name="WayDroid/android_external_stagefright-plugins" />
+  <remove-project name="WayDroid/android_hardware_intel_common_libva" />
+  <remove-project name="boringdroid/vendor_prebuilts_bdapps" />
+
+  <!-- macOS host toolchains (Lineage tags these "darwin", not "platform-darwin", so they sync on Linux) -->
+  <remove-project name="platform/prebuilts/clang/host/darwin-x86" />
+  <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_aarch64_aarch64-linux-android-4.9" />
+  <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_arm_arm-linux-androideabi-4.9" />
+  <remove-project name="platform/prebuilts/gcc/darwin-x86/host/i686-apple-darwin-4.2.1" />
+  <remove-project name="LineageOS/android_prebuilts_gcc_darwin-x86_x86_x86_64-linux-android-4.9" />
+  <remove-project name="platform/prebuilts/gdb/darwin-x86" />
+  <remove-project name="platform/prebuilts/go/darwin-x86" />
+  <remove-project name="platform/prebuilts/python/darwin-x86/2.7.5" />
+
+  <!-- Qualcomm HALs, sepolicy and vendor trees for other SoCs (lepton is not BOARD_USES_QCOM_HARDWARE;
+       hardware/qcom-caf/common, sm8150/display, commonsys-intf/display, interfaces and cryptfs_hw stay) -->
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/apq8084/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/apq8084/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/apq8084/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_bootctrl" />
+  <remove-project name="LineageOS/android_hardware_qcom_bt" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8916/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8916/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8916/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8952/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8952/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8952/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8953/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8953/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8953/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8960/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8960/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8960/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8974/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8974/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8974/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8994/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8994/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8994/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8996/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8996/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8996/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/msm8998/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/msm8998/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/msm8998/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/sdm845/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/sdm845/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/sdm845/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/sm8150/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/sm8150/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/sm8250/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/sm8250/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/sm8250/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom-caf/sm8350/audio" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom-caf/sm8350/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom-caf/sm8350/media" />
+  <remove-project name="LineageOS/android_hardware_qcom_thermal" />
+  <remove-project name="LineageOS/android_hardware_qcom_vr" />
+  <remove-project name="LineageOS/android_hardware_qcom_wlan" />
+  <remove-project name="LineageOS/android_hardware_qcom_audio" path="hardware/qcom/audio" />
+  <remove-project name="platform/hardware/qcom/bootctrl" />
+  <remove-project name="platform/hardware/qcom/bt" />
+  <remove-project name="platform/hardware/qcom/camera" />
+  <remove-project name="LineageOS/android_hardware_qcom_data_ipacfg-mgr" />
+  <remove-project name="LineageOS/android_hardware_qcom_display" path="hardware/qcom/display" />
+  <remove-project name="LineageOS/android_hardware_qcom_gps" />
+  <remove-project name="LineageOS/android_hardware_qcom_keymaster" />
+  <remove-project name="LineageOS/android_hardware_qcom_media" path="hardware/qcom/media" />
+  <remove-project name="platform/hardware/qcom/neuralnetworks/hvxservice" />
+  <remove-project name="platform/hardware/qcom/sdm845/bt" />
+  <remove-project name="platform/hardware/qcom/sdm845/data/ipacfg-mgr" />
+  <remove-project name="LineageOS/android_hardware_qcom_sdm845_display" />
+  <remove-project name="platform/hardware/qcom/sdm845/gps" />
+  <remove-project name="platform/hardware/qcom/sdm845/media" />
+  <remove-project name="platform/hardware/qcom/sdm845/thermal" />
+  <remove-project name="platform/hardware/qcom/sdm845/vr" />
+  <remove-project name="platform/hardware/qcom/sm7150/gps" />
+  <remove-project name="LineageOS/android_hardware_qcom_sm7250_display" />
+  <remove-project name="LineageOS/android_hardware_qcom_sm7250_gps" />
+  <remove-project name="LineageOS/android_hardware_qcom_sm7250_media" />
+  <remove-project name="LineageOS/android_hardware_qcom_sm8150_data_ipacfg-mgr" />
+  <remove-project name="LineageOS/android_hardware_qcom_sm8150_display" />
+  <remove-project name="platform/hardware/qcom/sm8150/gps" />
+  <remove-project name="LineageOS/android_hardware_qcom_sm8150_media" />
+  <remove-project name="platform/hardware/qcom/sm8150/thermal" />
+  <remove-project name="platform/hardware/qcom/sm8150/vr" />
+  <remove-project name="platform/hardware/qcom/sm8150p/gps" />
+  <remove-project name="platform/hardware/qcom/wlan" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_audio" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_audio-hal_st-hal" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_bluetooth-commonsys-intf" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_bluetooth_ext" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_packages_apps_Bluetooth" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_system_bt" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_data-ipa-cfg-mgr" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_dataservices" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_fm-commonsys" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_libfmjni" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_power" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_thermal-engine" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_usb" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_vibrator" />
+  <remove-project name="LineageOS/android_vendor_qcom_opensource_wfd-commonsys" />
+  <remove-project name="LineageOS/android_device_qcom_sepolicy" path="device/qcom/sepolicy" />
+  <remove-project name="LineageOS/android_device_qcom_sepolicy" path="device/qcom/sepolicy-legacy" />
+  <remove-project name="LineageOS/android_device_qcom_sepolicy" path="device/qcom/sepolicy-legacy-um" />
+  <remove-project name="LineageOS/android_device_qcom_sepolicy_vndr" />
+
+  <!-- Other vendors' hardware (Pixel, Broadcom, NXP, ST, TI, InvenSense, Knowles, ANT+) -->
+  <remove-project name="LineageOS/android_external_ant-wireless_ant_client" />
+  <remove-project name="LineageOS/android_external_ant-wireless_ant_native" />
+  <remove-project name="LineageOS/android_external_ant-wireless_ant_service" />
+  <remove-project name="LineageOS/android_external_ant-wireless_antradio-library" />
+  <remove-project name="LineageOS/android_external_ant-wireless_hidl" />
+  <remove-project name="LineageOS/android_hardware_broadcom_libbt" />
+  <remove-project name="LineageOS/android_hardware_broadcom_nfc" />
+  <remove-project name="platform/hardware/broadcom/wlan" />
+  <remove-project name="platform/hardware/google/av" />
+  <remove-project name="platform/hardware/google/camera" />
+  <remove-project name="platform/hardware/google/easel" />
+  <remove-project name="LineageOS/android_hardware_google_pixel" />
+  <remove-project name="platform/hardware/google/pixel-sepolicy" />
+  <remove-project name="platform/hardware/invensense" />
+  <remove-project name="LineageOS/android_hardware_knowles_athletico_sound_trigger_hal" />
+  <remove-project name="LineageOS/android_hardware_nxp_nfc" />
+  <remove-project name="platform/hardware/nxp/secure_element" />
+  <remove-project name="platform/hardware/st/nfc" />
+  <remove-project name="platform/hardware/st/secure_element" />
+  <remove-project name="platform/hardware/ti/am57x" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_external_libnfc-nci" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_frameworks" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_packages_apps_Nfc" />
+  <remove-project name="LineageOS/android_vendor_nxp_interfaces_opensource_nfc" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_halimpl" path="vendor/nxp/opensource/pn5xx/halimpl" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_hidlimpl" path="vendor/nxp/opensource/pn5xx/hidlimpl" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_halimpl" path="vendor/nxp/opensource/sn100x/halimpl" />
+  <remove-project name="LineageOS/android_vendor_nxp_opensource_hidlimpl" path="vendor/nxp/opensource/sn100x/hidlimpl" />
+
+  <!-- Emulator / generic / TV / car device trees -->
+  <remove-project name="device/generic/arm64" />
+  <remove-project name="device/generic/armv7-a-neon" />
+  <remove-project name="device/generic/art" />
+  <remove-project name="device/generic/car" />
+  <remove-project name="LineageOS/android_device_generic_goldfish" />
+  <remove-project name="LineageOS/android_device_generic_goldfish-opengl" />
+  <remove-project name="device/generic/mini-emulator-arm64" />
+  <remove-project name="device/generic/mini-emulator-armv7-a-neon" />
+  <remove-project name="device/generic/mini-emulator-x86" />
+  <remove-project name="device/generic/mini-emulator-x86_64" />
+  <remove-project name="device/generic/qemu" />
+  <remove-project name="device/generic/trusty" />
+  <remove-project name="device/generic/uml" />
+  <remove-project name="device/generic/x86" />
+  <remove-project name="device/generic/x86_64" />
+  <remove-project name="LineageOS/android_device_google_atv" />
+  <remove-project name="device/google/contexthub" />
+  <remove-project name="device/google/vrservices" />
+  <remove-project name="LineageOS/android_device_lineage_atv" />
+  <remove-project name="LineageOS/android_device_lineage_car" />
+
+  <!-- Kernel prebuilts and kernel tests -->
+  <remove-project name="kernel/prebuilts/4.19/arm64" />
+  <remove-project name="kernel/tests" />
+
+  <!-- x86 WebView prebuilts -->
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
+  <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
+
+  <!-- Test suites, developer tools and emulator/Fuchsia prebuilts -->
+  <remove-project name="platform/developers/build" />
+  <remove-project name="platform/external/OpenCL-CTS" />
+  <remove-project name="platform/external/adeb" />
+  <remove-project name="platform/external/autotest" />
+  <remove-project name="platform/external/drrickorang" />
+  <remove-project name="platform/external/linux-kselftest" />
+  <remove-project name="platform/external/ltp" />
+  <remove-project name="platform/external/walt" />
+  <remove-project name="platform/frameworks/layoutlib" />
+  <remove-project name="platform/pdk" />
+  <remove-project name="platform/prebuilts/android-emulator" />
+  <remove-project name="platform/prebuilts/fuchsia_sdk" />
+  <remove-project name="platform/prebuilts/qemu-kernel" />
+  <remove-project name="platform/test/vts-testcase/kernel" />
+  <remove-project name="platform/test/vts-testcase/security" />
+  <remove-project name="toolchain/benchmark" />
+  <remove-project name="platform/tools/external_updater" />
+  <remove-project name="platform/tools/ndkports" />
+  <remove-project name="platform/tools/repohooks" />
+</manifest>

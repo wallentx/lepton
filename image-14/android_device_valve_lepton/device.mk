@@ -22,6 +22,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/product_launched_with_p.mk)
 $(call inherit-product-if-exists, vendor/lineage/config/common_full_tablet_wifionly.mk)
 $(call inherit-product-if-exists, vendor/bliss/config/common_full_tablet_wifionly.mk)
 
+PRODUCT_PACKAGES += init.lepton.rc
+
 PRODUCT_PACKAGES += cmd_real vendor_manifest.xml system_manifest.xml manifest.xml
 
 PRODUCT_PACKAGES += android.hardware.atrace@1.0-service
@@ -225,3 +227,18 @@ PRODUCT_PACKAGES += \
     libv4l2_codec2_components \
     android.hardware.media.bufferpool@1.0
 
+PRODUCT_PROPERTY_OVERRIDES += \
+    persist.bluetooth.enable=false
+
+PRODUCT_PRODUCT_PROPERTIES+= \
+    ro.adb.secure=0 \
+    ro.debuggable=1
+
+PRODUCT_PACKAGES_REMOVE += init.waydroid.rc
+
+
+# device/google/cuttlefish is not synced (see 13-trim.xml); the only module that
+# needs it is platform_testing's automotive vsock proxy, so keep Soong out of there.
+PRODUCT_SOURCE_ROOT_DIRS += \
+    -platform_testing/tools/automotive/proxy \
+    -platform_testing/libraries/screenshot/deviceless/layoutlib/tests

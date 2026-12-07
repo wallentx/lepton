@@ -25,7 +25,7 @@ The Android root filesystem is therefore released under a GPL-3.0 license (see [
 
 This repository is split between two pieces:
 
-* `image`: This builds an Android root filesystem.  This root filesystem is the container image within which games are launched.
+* `image-11`/`image-14`: This builds an Android root filesystem.  This root filesystem is the container image within which games are launched.
 
 * `compat_tool`: This is the containerization tool that Steam invokes to launch a game within the image built previously. You can find more information about it in it's [readme](compat_tool/README.md)
 
