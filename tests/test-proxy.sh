@@ -5,6 +5,8 @@ set -euo pipefail
 TESTS_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 source "$TESTS_DIR"/test-common.sh
 
+prepare_tests
+
 sed -i "s/_RED=\"\"/_RED=\"RED: \"/g" lepton
 sed -i "s/_GREEN=\"\"/_GREEN=\"GREEN: \"/g" lepton
 sed -i "s/_PLAIN=\"\"/_PLAIN=\"PLAIN: \"/g" lepton
@@ -53,14 +55,14 @@ export PATH="$HOME/.local/bin:$PATH"
 sleep 3
 
 (
-    HTTP_PROXY=host.containers.internal:8080 ./lepton start || test_log "container failed to start, test will timeout."
+    HTTP_PROXY=host.containers.internal:8080 lepton start || test_log "container failed to start, test will timeout."
 ) &
 
 wait_for_boot testapp
 
 wait_for_app testapp com.example.neon42
 
-./lepton run testapp /system/bin/am start -a com.example.neon42.OPEN_WEBVIEW -p com.example.neon42 --es launch_webview https://example.com
+lepton run testapp /system/bin/am start -a com.example.neon42.OPEN_WEBVIEW -p com.example.neon42 --es launch_webview https://example.com
 
 sleep 3
 
@@ -73,7 +75,7 @@ fi
 
 cat /tmp/proxy.log
 
-./lepton stop testapp
+lepton stop testapp
 kill "${LOGCAT_PID}"
 sudo killall pproxy
 

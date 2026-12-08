@@ -3,6 +3,8 @@
 TESTS_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 source "$TESTS_DIR"/test-common.sh
 
+prepare_tests
+
 max_parallel=$(( $(nproc) / 4 ))
 (( max_parallel < 1 )) && max_parallel=1
 total=100
@@ -16,20 +18,20 @@ function run_test() {
     (
         LEPTON_ADB_PORT=$((5554 + i)) \
         LEPTON_GDB_PORT=$((1336 + i)) \
-        LEPTON_LLDB_PORT=$((2336 + i)) ./lepton start "${name}" ||
+        LEPTON_LLDB_PORT=$((2336 + i)) lepton start "${name}" ||
             test_log "$name failed to start."
     ) &
     start_pid=$!
 
     if ! wait_for_boot "$name" 1500; then
-        ./lepton stop "$name" || true
+        lepton stop "$name" || true
         # Make sure the start process is gone before freeing the slot,
         # otherwise we can exceed max_parallel.
         wait "${start_pid}" || true
         return 1
     fi
 
-    ./lepton stop "$name" || true
+    lepton stop "$name" || true
 
     wait "${start_pid}" || true
 

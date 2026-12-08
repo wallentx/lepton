@@ -5,9 +5,7 @@ set -euo pipefail
 TESTS_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 source "$TESTS_DIR"/test-common.sh
 
-sed -i "s/_RED=\"\"/_RED=\"RED: \"/g" lepton
-sed -i "s/_GREEN=\"\"/_GREEN=\"GREEN: \"/g" lepton
-sed -i "s/_PLAIN=\"\"/_PLAIN=\"PLAIN: \"/g" lepton
+prepare_tests
 
 export STEAM_COMPAT_INSTALL_PATH="/home/steamos/.local/share/Steam/steamapps/common/testapp"
 export STEAM_COMPAT_CLIENT_INSTALL_PATH=/home/steamos/.local/share/Steam
@@ -36,20 +34,20 @@ EOF
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(./lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_log "container failed to start, test will timeout.") &
 
 wait_for_boot testapp
 
 wait_for_app testapp com.example.neon42
 
-if [[ -z "$(./lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
+if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_log "version test failed, lepton ps inconsistent (1)!"
     test_failure
 fi
 
 sleep 60
 
-./lepton stop testapp
+lepton stop testapp
 
 kill "${LOGCAT_PID}"
 
@@ -63,20 +61,20 @@ cp tests/test-apk2.apk "${STEAM_COMPAT_INSTALL_PATH}"/test-apk.apk
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(./lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_log "container failed to start, test will timeout.") &
 
 wait_for_boot testapp
 
 wait_for_app testapp com.example.neon42
 
-if [[ -z "$(./lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
+if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_log "version test failed, lepton ps inconsistent (1)!"
     test_failure
 fi
 
 sleep 60
 
-./lepton stop testapp
+lepton stop testapp
 
 if [[ "$(sha256sum tests/test-apk2.apk | awk '{print $1}')" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
     test_log "app_depot_version was stored improperly."
@@ -102,7 +100,7 @@ test_log "Testing too high sdk version."
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(./lepton start dev || test_log "container failed to start, test will timeout.") &
+(lepton start dev || test_log "container failed to start, test will timeout.") &
 
 wait_for_boot dev
 
@@ -112,7 +110,7 @@ if /usr/lib/android-sdk/platform-tools/adb -s localhost:5555 install tests/test-
     test_failure
 fi
 
-./lepton stop dev
+lepton stop dev
 
 kill "${LOGCAT_PID}"
 
@@ -128,20 +126,20 @@ LOGCAT_PID="$!"
 
 echo "Testing different lepton depot version."
 
-(./lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_log "container failed to start, test will timeout.") &
 
 wait_for_boot testapp
 
 wait_for_app testapp com.example.neon42
 
-if [[ -z "$(./lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
+if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_log "version test failed, lepton ps inconsistent (1)!"
     test_failure
 fi
 
 sleep 60
 
-./lepton stop testapp
+lepton stop testapp
 
 kill "${LOGCAT_PID}"
 
@@ -153,20 +151,20 @@ echo "DIFFERENT_VERSION_TEST_COMPAT_TOOL" > version.txt
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(./lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_log "container failed to start, test will timeout.") &
 
 wait_for_boot testapp
 
 wait_for_app testapp com.example.neon42
 
-if [[ -z "$(./lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
+if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_log "version test failed, lepton ps inconsistent (1)!"
     test_failure
 fi
 
 sleep 60
 
-./lepton stop testapp
+lepton stop testapp
 
 SECOND_DEPOT_VERSION="$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_last_depot_version)"
 
