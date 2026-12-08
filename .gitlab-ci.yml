@@ -54,7 +54,7 @@ build-compat-tool-job:
         if [ -z "$PREVIOUS_TAG" ]; then
           echo "build-rootfs: no previous tag found, forcing rebuild"
           eval "${ROOTFS_VERSION_VAR}=''"
-        elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" "$BUILD_SCRIPT" "$DEPENDENCIES_SCRIPT"; then
+        elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" image-common "$BUILD_SCRIPT" "$DEPENDENCIES_SCRIPT"; then
           echo "build-rootfs: rootfs changed vs $PREVIOUS_TAG, forcing rebuild"
           eval "${ROOTFS_VERSION_VAR}=''"
         else

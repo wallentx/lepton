@@ -28,6 +28,9 @@ PRODUCT_PACKAGES += cmd_real vendor_manifest.xml system_manifest.xml manifest.xm
 
 PRODUCT_PACKAGES += android.hardware.atrace@1.0-service
 
+# Shared tools from image-common (device/valve/lepton-common)
+PRODUCT_PACKAGES += waitforprop
+
 # Audio HAL
 PRODUCT_PACKAGES += \
     android.hardware.audio.service \
