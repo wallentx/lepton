@@ -36,7 +36,7 @@ EOF
 
 # Pass 1, test if files get persisted after stop.
 test_log "PASS1"
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -71,7 +71,7 @@ lepton cleanup_all
 
 # Pass 2, check if files still inside the container after another start.
 test_log "PASS2"
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -106,7 +106,7 @@ lepton cleanup_all
 
 # Pass 3, check if files go away when removed.
 test_log "PASS3"
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 

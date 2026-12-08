@@ -35,12 +35,7 @@ function check_debugger()
 
 lepton start_early_debug &
 
-sleep 2
-
-if [[ "$(lepton ps | grep "early_debug" | grep "${_GREEN}")" == "" ]]; then
-    test_log "lepton ps command failed due to color!"
-    test_failure
-fi
+wait_for_start early_debug
 
 kill -9 $(podman inspect -f '{{ .State.Pid }}' lepton-early_debug)
 
@@ -56,7 +51,7 @@ test_log "Testing install_app"
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -101,7 +96,7 @@ monitor_logcat dev &
 LOGCAT_PID="$!"
 
 # Lepton start with no argument should be the same as lepton start dev
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot dev
 
@@ -114,7 +109,7 @@ test_log "Testing gdb_server"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -122,7 +117,7 @@ wait_for_app test-apk.apk com.example.neon42
 
 lepton gdb_server test-apk.apk &
 
-sleep 10
+wait_for_process gdbserver
 
 if [[ -z "$(pgrep gdbserver)" ]]; then
     test_log "lepton gdb_server failed!"
@@ -132,6 +127,8 @@ fi
 lepton stop test-apk.apk
 
 kill "${LOGCAT_PID}"
+
+wait_for_process_exit gdbserver
 
 if [[ "$(pgrep gdbserver)" != "" ]]; then
     test_log "lepton gdb_server failed after stopping!"
@@ -143,7 +140,7 @@ test_log "Testing kill_gdb_server"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -151,7 +148,7 @@ wait_for_app test-apk.apk com.example.neon42
 
 lepton gdb_server test-apk.apk &
 
-sleep 10
+wait_for_process gdbserver
 
 if [[ -z "$(pgrep gdbserver)" ]]; then
     test_log "lepton gdb_server failed (2)!"
@@ -174,7 +171,7 @@ test_log "Testing gdb_attach"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -182,14 +179,14 @@ wait_for_app test-apk.apk com.example.neon42
 
 unbuffer lepton gdb_attach test-apk.apk &
 
-sleep 10
+wait_for_process gdbserver
 
 if [[ -z "$(pgrep gdbserver)" ]]; then
     test_log "lepton gdb_attach failed, no gdbserver!"
     test_failure
 fi
 
-sleep 3
+wait_for_process -x gdb
 
 if [[ -z "$(pidof gdb)" ]]; then
     test_log "lepton gdb_attach failed, no gdb!"
@@ -211,7 +208,7 @@ test_log "Testing gdb_attach after gdb_server"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -219,14 +216,12 @@ wait_for_app test-apk.apk com.example.neon42
 
 lepton gdb_server test-apk.apk
 
-sleep 10
+wait_for_process gdbserver
 
 if [[ -z "$(pgrep gdbserver)" ]]; then
     test_log "lepton gdb_attach after gdb_server test failed, no gdbserver!"
     test_failure
 fi
-
-sleep 3
 
 if [[ "$(pidof gdb)" != "" ]]; then
     test_log "lepton gdb_attach after gdb_server test failed, gdb already present!"
@@ -235,14 +230,14 @@ fi
 
 unbuffer lepton gdb_attach test-apk.apk &
 
-sleep 10
+wait_for_process gdbserver
 
 if [[ -z "$(pgrep gdbserver)" ]]; then
     test_log "lepton gdb_attach after gdb_server failed, no gdbserver after attach!"
     test_failure
 fi
 
-sleep 3
+wait_for_process -x gdb
 
 if [[ -z "$(pidof gdb)" ]]; then
     test_log "lepton gdb_attach (gdb_server test) failed, no gdb!"
@@ -264,7 +259,7 @@ test_log "Testing lldb_server"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -272,7 +267,7 @@ wait_for_app test-apk.apk com.example.neon42
 
 lepton lldb_server test-apk.apk &
 
-sleep 10
+wait_for_process lldb-server
 
 if [[ -z "$(pgrep lldb-server)" ]]; then
     test_log "lepton lldb_server failed!"
@@ -293,7 +288,7 @@ test_log "Testing kill_lldb_server"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -301,7 +296,7 @@ wait_for_app test-apk.apk com.example.neon42
 
 lepton lldb_server test-apk.apk &
 
-sleep 10
+wait_for_process lldb-server
 
 if [[ -z "$(pgrep lldb-server)" ]]; then
     test_log "lepton lldb_server failed!"
@@ -324,7 +319,7 @@ test_log "Testing lldb_attach"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -332,22 +327,14 @@ wait_for_app test-apk.apk com.example.neon42
 
 unbuffer lepton lldb_attach test-apk.apk &
 
-timeout 20s bash -c '
-  until pgrep "lldb-server" >/dev/null; do
-    sleep 1
-  done
-'
+wait_for_process lldb-server
 
 if [[ -z "$(pgrep lldb-server)" ]]; then
     test_log "lepton lldb_attach failed, no lldbserver!"
     test_failure
 fi
 
-timeout 20s bash -c '
-  until pgrep -x "lldb" >/dev/null; do
-    sleep 1
-  done
-'
+wait_for_process -x lldb
 
 if [[ -z "$(pgrep -x lldb)" ]]; then
     test_log "lepton lldb_attach failed, no lldb!"
@@ -369,7 +356,7 @@ test_log "Testing lldb_attach after lldb_server"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -389,22 +376,14 @@ fi
 
 unbuffer lepton lldb_attach test-apk.apk &
 
-timeout 20s bash -c '
-  until pgrep "lldb-server" >/dev/null; do
-    sleep 1
-  done
-'
+wait_for_process lldb-server
 
 if [[ -z "$(pgrep lldb-server)" ]]; then
     test_log "lepton lldb_attach after lldb_server failed, no lldbserver after attach!"
     test_failure
 fi
 
-timeout 20s bash -c '
-  until pgrep -x "lldb" >/dev/null; do
-    sleep 1
-  done
-'
+wait_for_process -x lldb
 
 if [[ -z "$(pgrep -x lldb)" ]]; then
     test_log "lepton lldb_attach failed, no lldb (2)!"
@@ -431,7 +410,7 @@ sudo /usr/bin/steamos-polkit-helpers/steamos-devkit-mode --enable
 PERFETTO_PRODUCER_SOCK_NAME=/tmp/perfetto-producer,0.0.0.0:20000 /usr/bin/tracebox traced --set-socket-permissions=perf:0660:perf:0660 --enable-relay-endpoint &
 TRACEBOX_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -472,11 +451,11 @@ test_log "Testing adb install"
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
-sleep 3
+wait_for_process adbd
 
 /usr/lib/android-sdk/platform-tools/adb devices
 /usr/lib/android-sdk/platform-tools/adb connect localhost:5555
@@ -496,13 +475,13 @@ test_log "renderdoc"
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(ENABLE_VULKAN_RENDERDOC_CAPTURE=1 EnableFrameEndMarkers=1 lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(ENABLE_VULKAN_RENDERDOC_CAPTURE=1 EnableFrameEndMarkers=1 lepton start dev || test_failure) &
 
 wait_for_boot dev
 
 lepton install_app dev test-apk.apk --renderdoc
 
-sleep 3
+wait_for_process -f org.renderdoc.renderdoccmd.arm64
 
 if [[ "$(pgrep -f org.renderdoc.renderdoccmd.arm64)" == "" ]]; then
     test_log "renderdoc test failed, org.renderdoc.renderdoccmd.arm64 not running!"
@@ -523,12 +502,20 @@ fi
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(LEPTON_STRACE=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(LEPTON_STRACE=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
-# Wait for some app action to capture in strace
-sleep 30
+# Wait for some app action to be captured in strace. The app starts much slower
+# under strace, so don't wait for it to be running, just for the strace log.
+strace_deadline=$((SECONDS + 120))
+until lepton run test-apk.apk test -s /data/strace-com.example.neon42.log 2>/dev/null; do
+    if (( SECONDS >= strace_deadline )); then
+        test_log "test failed because nothing was captured in strace within 120 seconds!"
+        test_failure
+    fi
+    sleep 1
+done
 
 lepton stop test-apk.apk
 
@@ -546,52 +533,35 @@ test_log "Testing LEPTON_DEBUG_LAUNCH"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(LEPTON_DEBUG_LAUNCH=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(LEPTON_DEBUG_LAUNCH=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
-echo "BEFORE WAIT_FOR_DEBUGGER $SECONDS"
-timeout 20s bash -c '
-  until [[ "$(lepton run test-apk.apk getprop ro.lepton.wait_for_debugger)" == "true" ]]; do
-    sleep 1
-  done
-'
-echo "BEFORE READY_FOR_DEBUGGER $SECONDS"
 
-if ! timeout 10s bash -c '
-    while [[ "$(lepton run test-apk.apk getprop ro.lepton.ready_for_debugger)" != "true" ]]; do
-        sleep 1
-    done
-'; then
+if ! lepton wait_for_prop test-apk.apk -t 20 ro.lepton.wait_for_debugger true; then
+    test_log "test failed because ro.lepton.wait_for_debugger is not true!"
+    test_failure
+fi
+
+if ! lepton wait_for_prop test-apk.apk -t 10 ro.lepton.ready_for_debugger true; then
     test_log "test failed because ro.lepton.ready_for_debugger is not true!"
     test_failure
 fi
 
 unbuffer lepton lldb_attach test-apk.apk &
-echo "BEFORE LLDB_SERVER $SECONDS"
 
-timeout 20s bash -c '
-  until pgrep "lldb-server" >/dev/null; do
-    sleep 1
-  done
-'
+wait_for_process lldb-server
 
 if [[ -z "$(pgrep lldb-server)" ]]; then
     test_log "lepton lldb_attach failed, no lldbserver (2)!"
     test_failure
 fi
 
-echo "BEFORE LLDB $SECONDS"
-timeout 20s bash -c '
-  until pgrep -x "lldb" >/dev/null; do
-    sleep 1
-  done
-'
+wait_for_process -x lldb
 
 if [[ -z "$(pgrep -x lldb)" ]]; then
     test_log "lepton lldb_attach (LEPTON_DEBUG_LAUNCH) failed, no lldb!"
     test_failure
 fi
-echo "BEFORE DEADLINE $SECONDS"
 
 deadline=$((SECONDS + 120))
 while ! check_debugger com.example.neon42 lldb-server; do
@@ -604,7 +574,6 @@ while ! check_debugger com.example.neon42 lldb-server; do
     fi
     sleep 0.5
 done
-echo "BEFORE STOP $SECONDS"
 
 lepton stop test-apk.apk
 
@@ -616,7 +585,7 @@ test_log "Testing APP_WANTS_FLATSCREEN"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -632,7 +601,7 @@ kill "${LOGCAT_PID}"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(APP_WANTS_FLATSCREEN=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(APP_WANTS_FLATSCREEN=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 

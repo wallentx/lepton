@@ -10,7 +10,7 @@ prepare_tests
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 

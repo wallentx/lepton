@@ -14,7 +14,7 @@ cp tests/test-apk.apk .
 
 sed -i "/am start/d" liblepton/app_metadata.sh
 
-(lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(lepton start test-apk.apk || test_failure) &
 wait_for_boot test-apk.apk
 
 # The launch timeout only starts once the app has been installed and may launch.

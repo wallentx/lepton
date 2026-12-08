@@ -52,10 +52,13 @@ export PATH="$HOME/.local/bin:$PATH"
     script -q -c "source proxy-venv/bin/activate; pproxy -vv -l http://0.0.0.0:8080 > /tmp/proxy.log 2>&1" /dev/null
 ) &
 
-sleep 3
+# Creating the venv and installing pproxy above can take a while.
+if ! wait_for_listen 8080 300; then
+    test_failure
+fi
 
 (
-    HTTP_PROXY=host.containers.internal:8080 lepton start || test_log "container failed to start, test will timeout."
+    HTTP_PROXY=host.containers.internal:8080 lepton start || test_failure
 ) &
 
 wait_for_boot testapp
@@ -64,14 +67,16 @@ wait_for_app testapp com.example.neon42
 
 lepton run testapp /system/bin/am start -a com.example.neon42.OPEN_WEBVIEW -p com.example.neon42 --es launch_webview https://example.com
 
-sleep 3
-
-if [[ "$(cat /tmp/proxy.log |grep -o " -> example.com")" != " -> example.com" ]]; then
-    test_log "Android did not use the proxy as expected."
-    ps fax
-    cat /tmp/proxy.log
-    test_failure
-fi
+proxy_deadline=$((SECONDS + 30))
+while [[ "$(cat /tmp/proxy.log |grep -o " -> example.com")" != " -> example.com" ]]; do
+    if (( SECONDS >= proxy_deadline )); then
+        test_log "Android did not use the proxy as expected within 30 seconds."
+        ps fax
+        cat /tmp/proxy.log
+        test_failure
+    fi
+    sleep 1
+done
 
 cat /tmp/proxy.log
 

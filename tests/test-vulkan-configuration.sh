@@ -15,7 +15,7 @@ test_log "Testing khronos_validation"
 
 monitor_logcat test-apk.apk &
 
-(ENABLE_VULKAN_VALIDATION_LAYER=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(ENABLE_VULKAN_VALIDATION_LAYER=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -38,7 +38,7 @@ test_log "Testing VALVE_fdm_injection"
 
 monitor_logcat test-apk.apk &
 
-(ENABLE_VULKAN_FDM_INJECTION_LAYER=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(ENABLE_VULKAN_FDM_INJECTION_LAYER=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -68,7 +68,7 @@ if [[ ! -e "${RPO_LAYER_PATH}" ]]; then
     sudo cp "${VALIDATION_LAYER_PATH}" "${RPO_LAYER_PATH}"
 fi
 
-(ENABLE_VULKAN_RPO_LAYER=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(ENABLE_VULKAN_RPO_LAYER=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -92,7 +92,7 @@ test_log "Testing gfxreconstruct"
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
 
-(ENABLE_VULKAN_GFXRECONSTRUCT_LAYER=true LEPTON_GFXRECON_LOG_LEVEL=warning lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(ENABLE_VULKAN_GFXRECONSTRUCT_LAYER=true LEPTON_GFXRECON_LOG_LEVEL=warning lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -122,7 +122,7 @@ test_log "Testing GLES_RenderDoc"
 
 monitor_logcat test-apk.apk &
 
-(ENABLE_VULKAN_RENDERDOC_CAPTURE=true lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(ENABLE_VULKAN_RENDERDOC_CAPTURE=true lepton start test-apk.apk || test_failure) &
 
 wait_for_boot test-apk.apk
 
@@ -147,7 +147,7 @@ cp tests/test-vulkan.apk .
 
 monitor_logcat test-vulkan.apk &
 
-(lepton start test-vulkan.apk || test_log "container test-vulkan.apk failed to start, test will timeout.") &
+(lepton start test-vulkan.apk || test_failure) &
 
 wait_for_boot test-vulkan.apk
 
@@ -185,3 +185,4 @@ fi
 
 lepton stop test-vulkan.apk
 
+test_log "vulkan configuration test finished"

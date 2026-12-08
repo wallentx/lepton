@@ -22,6 +22,7 @@ function test_failure()
     ps fax >> "${TEST_LOGFILE}"
     dmesg >> "${TEST_LOGFILE}"
     test_log "TEST FAILED, CHECK ARTIFACTS FOR DETAILED LOGS!"
+    kill -9 "${TEST_PID}"
     exit 1
 }
 
@@ -64,6 +65,60 @@ function wait_for_start()
             return 1
         fi
         test_log "Waiting for container $1 to start"
+        sleep 1
+    done
+    return 0
+}
+
+# Waits up to 30 seconds until a process matching the pgrep arguments exists, e.g.
+# `wait_for_process lldb-server`, `wait_for_process -x lldb` (exact name, so that
+# lldb-server doesn't count) or `wait_for_process -f org.some.app` (full command line).
+function wait_for_process()
+{
+    local end=$((SECONDS + 30))
+    until pgrep "$@" >/dev/null; do
+        if (( SECONDS >= end )); then
+            test_log "process '$*' failed to spin up within 30 seconds."
+            return 1
+        fi
+        test_log "Waiting for '$*' to start"
+        sleep 1
+    done
+    return 0
+}
+
+# Waits up to 30 seconds until no process matches the pgrep arguments anymore.
+function wait_for_process_exit()
+{
+    local end=$((SECONDS + 30))
+    while pgrep "$@" >/dev/null; do
+        if (( SECONDS >= end )); then
+            test_log "process '$*' failed to exit within 30 seconds."
+            return 1
+        fi
+        test_log "Waiting for '$*' to exit"
+        sleep 1
+    done
+    return 0
+}
+
+# Waits until something on this host listens on TCP port $1 (IPv4 or IPv6), for up
+# to $2 (default 30) seconds. Unlike connecting to it, this doesn't use up the one
+# connection of a `busybox nc -l` and doesn't depend on which address it binds to.
+function wait_for_listen()
+{
+    local port="$1" max_time="${2:-30}"
+    local end=$((SECONDS + max_time))
+    local hex
+    hex="$(printf '%04X' "${port}")"
+    # local_address is ADDR:PORT in hex, state 0A is LISTEN
+    until { cat /proc/net/tcp; cat /proc/net/tcp6 2>/dev/null || true; } |
+            awk -v port=":${hex}" '$4 == "0A" && substr($2, length($2) - 4) == port { found = 1 } END { exit !found }'; do
+        if (( SECONDS >= end )); then
+            test_log "port ${port} is not listening after ${max_time} seconds."
+            return 1
+        fi
+        test_log "Waiting for port ${port} to listen"
         sleep 1
     done
     return 0
@@ -147,6 +202,8 @@ function get_ns_pids()
 
 function prepare_tests()
 {
+    export TEST_PID="$$"
+
     export PATH="$(pwd):$PATH"
 
     export _RED="RED: "

@@ -34,7 +34,7 @@ EOF
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -45,7 +45,8 @@ if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_failure
 fi
 
-sleep 60
+# Sleep to prevent 30s early exit bake clear timeout
+sleep 80
 
 lepton stop testapp
 
@@ -61,7 +62,7 @@ cp tests/test-apk2.apk "${STEAM_COMPAT_INSTALL_PATH}"/test-apk.apk
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -72,7 +73,8 @@ if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_failure
 fi
 
-sleep 60
+# Sleep to prevent 30s early exit bake clear timeout
+sleep 80
 
 lepton stop testapp
 
@@ -100,7 +102,7 @@ test_log "Testing too high sdk version."
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -126,7 +128,7 @@ LOGCAT_PID="$!"
 
 echo "Testing different lepton depot version."
 
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -137,7 +139,8 @@ if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_failure
 fi
 
-sleep 60
+# Sleep to prevent 30s early exit bake clear timeout
+sleep 80
 
 lepton stop testapp
 
@@ -151,7 +154,7 @@ echo "DIFFERENT_VERSION_TEST_COMPAT_TOOL" > version.txt
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -162,7 +165,8 @@ if [[ -z "$(lepton ps | grep "testapp" | grep "${_GREEN}")" ]]; then
     test_failure
 fi
 
-sleep 60
+# Sleep to prevent 30s early exit bake clear timeout
+sleep 80
 
 lepton stop testapp
 

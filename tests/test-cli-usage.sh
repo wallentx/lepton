@@ -61,7 +61,7 @@ tee /home/steamos/.local/share/Steam/steamapps/appmanifest_testapp2.acf <<EOF
 }
 EOF
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -134,7 +134,7 @@ test_log "testing ps"
 monitor_logcat testapp &
 LOGCAT_PID="$!"
 
-(lepton start testapp || test_log "container testapp failed to start, test will timeout.") &
+(lepton start testapp || test_failure) &
 
 wait_for_boot testapp
 
@@ -182,7 +182,7 @@ lepton cleanup_all
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -233,10 +233,10 @@ LOGCAT_PID1="$!"
 monitor_logcat testapp &
 LOGCAT_PID2="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 wait_for_boot dev
 
-(lepton start testapp || test_log "container testapp failed to start, test will timeout.") &
+(lepton start testapp || test_failure) &
 wait_for_boot testapp
 
 if [[ "$(lepton ps | wc -l)" != "2" ]]; then
@@ -292,13 +292,13 @@ LOGCAT_PID2="$!"
 monitor_logcat testapp2 &
 LOGCAT_PID3="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 wait_for_boot dev
 
-(lepton start testapp || test_log "container testapp failed to start, test will timeout.") &
+(lepton start testapp || test_failure) &
 wait_for_boot testapp
 
-(lepton start testapp2 || test_log "container testapp2 failed to start, test will timeout.") &
+(lepton start testapp2 || test_failure) &
 wait_for_boot testapp2
 
 if [[ "$(lepton ps | wc -l)" != "3" ]]; then
@@ -385,7 +385,7 @@ kill "${LOGCAT_PID3}"
 
 test_log "testing logcat"
 
-(lepton start testapp || test_log "container dev failed to start, test will timeout.") &
+(lepton start testapp || test_failure) &
 
 wait_for_boot testapp
 
@@ -454,8 +454,6 @@ wait_for_boot steamlaunch-3418470
 
 wait_for_app steamlaunch-3418470 com.example.neon42
 
-sleep 3
-
 if [[ "$(lepton run steamlaunch-3418470 pidof com.example.neon42 2>/dev/null || true)" == "" ]]; then
     test_log "unreal_vr_test test failed."
     test_failure
@@ -484,7 +482,7 @@ rm -rf tmp.collect_logs
 
 test_log "Testing adb port"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -495,7 +493,7 @@ fi
 
 lepton stop dev
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -508,7 +506,7 @@ lepton stop dev
 
 test_log "Testing LEPTON_ENV_*"
 
-(LEPTON_ENV_FOOVAR=foo LEPTON_ENV_BARVAR=bar lepton start test-apk.apk || test_log "container test-apk.apk failed to start, test will timeout.") &
+(LEPTON_ENV_FOOVAR=foo LEPTON_ENV_BARVAR=bar lepton start test-apk.apk || test_failure) &
 
 wait_for_app test-apk.apk com.example.neon42
 

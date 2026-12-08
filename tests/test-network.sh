@@ -12,7 +12,7 @@ LOGCAT_PID="$!"
 
 test_log "Testing lepton network."
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -30,7 +30,7 @@ test_log "Testing host connection via ping."
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -48,7 +48,7 @@ test_log "Testing host connection through Steam3Master."
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
-(lepton start dev || test_log "container dev failed to start, test will timeout.") &
+(lepton start dev || test_failure) &
 
 wait_for_boot dev
 
@@ -61,7 +61,11 @@ fi
 
 busybox nc -l -p "${Steam3Master##*:}" &
 
-sleep 3
+# Don't connect to check: busybox nc -l only accepts a single connection, and
+# ${Steam3Master%:*} is only the host as seen from inside the container.
+if ! wait_for_listen "${Steam3Master##*:}"; then
+    test_failure
+fi
 
 if ! lepton run dev /system/bin/sh -c "nc -w 3 ${Steam3Master%:*} ${Steam3Master##*:}" < /dev/null > /dev/null 2>&1; then
     test_log "port was not open after nc listen ${Steam3Master}!"

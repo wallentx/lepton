@@ -44,7 +44,7 @@ mkdir -p "${HOME}/Videos"
 mkdir -p "${HOME}/Documents"
 mkdir -p "${HOME}/Downloads"
 
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -75,13 +75,14 @@ if [[ "$(lepton run testapp realpath /storage/emulated/0/Download)" != "${HOME}/
     test_failure
 fi
 
-sleep 60
+# Sleep to prevent 60s clear timeout
+sleep 80
 
 lepton stop testapp
 
 test_log "Testing internal/external realpath with app already baked (nobake)."
 
-(lepton start || test_log "container failed to start, test will timeout.") &
+(lepton start || test_failure) &
 
 wait_for_boot testapp
 
@@ -112,7 +113,8 @@ if [[ "$(lepton run testapp realpath /storage/emulated/0/Download)" != "${HOME}/
     test_failure
 fi
 
-sleep 60
+# Sleep to prevent 60s clear timeout
+sleep 80
 
 lepton stop testapp
 
