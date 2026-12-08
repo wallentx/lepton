@@ -73,15 +73,6 @@ function wait_for_file()
     wait "${INOTIFY_PID}" 2>/dev/null >/dev/null || true
 }
 
-function wait_for_container_file()
-{
-    if [[ "${1}" == "/data/"* ]]; then
-        wait_for_file "$(data_mount_path)/${1#/data/}" "${2:-}"
-    else
-        die "Can't wait for file outside of /data: \"${1}\"."
-    fi
-}
-
 STEAM_LOG_PATH="$HOME/.steam/steam/logs"
 
 function lepton_version()

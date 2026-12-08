@@ -10,10 +10,10 @@ Change-Id: I29c07636f1a65a7ef0c4a37a87af448ad81cf696
  1 file changed, 18 insertions(+), 1 deletion(-)
 
 diff --git a/services/core/java/com/android/server/LeptonProcessObserver.java b/services/core/java/com/android/server/LeptonProcessObserver.java
-index 8aaec6f..e9dfad9 100644
+index 06bc443..51966f1 100644
 --- a/services/core/java/com/android/server/LeptonProcessObserver.java
 +++ b/services/core/java/com/android/server/LeptonProcessObserver.java
-@@ -21,6 +21,7 @@ public class LeptonProcessObserver {
+@@ -19,6 +19,7 @@ public class LeptonProcessObserver {
      private static final String TARGET_PROPERTY = "lepton.app_id";
      private static final String DEFAULT_APP_ID = "com.android.launcher3"; // Fallback if property missing
      private static final String TIMEOUT_PROPERTY = "lepton.active_app_launch_timeout";
@@ -21,8 +21,8 @@ index 8aaec6f..e9dfad9 100644
  
      private final Context mContext;
  
-@@ -49,7 +50,23 @@ public class LeptonProcessObserver {
-                 touchExitFile();
+@@ -47,7 +48,23 @@ public class LeptonProcessObserver {
+                 signalAppExited();
              }
          };
 -        handler.postDelayed(timeoutRunnable, timeout * 1000);

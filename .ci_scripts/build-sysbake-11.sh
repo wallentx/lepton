@@ -105,8 +105,6 @@ id
 umask
 findmnt -T images/rootfs_overlay/system/etc/init/binder.rc
 
-rm -f "${WORKDIR}/sysbake/lepton-onboot"
-rm -f "${WORKDIR}/sysbake/lepton-on-app-exit"
 # fuse-overlayfs doesn't like this directory:
 rm -rf "${WORKDIR}/sysbake/ssh"
 sudo mkdir -p "${OWD}"/install
