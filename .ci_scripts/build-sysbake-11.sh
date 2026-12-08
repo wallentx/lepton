@@ -97,6 +97,8 @@ findmnt -T images/rootfs_overlay/system/etc/init/binder.rc
 
 LEPTON_ALLOW_KMSG=true LEPTON_FORCE_SOFTWARE=true LEPTON_DEBUG=true timeout 120s ./lepton sysbake
 
+"${OWD}"/.ci_scripts/check-sysbake.sh "${WORKDIR}/sysbake"
+
 stat -c '%a %A %u:%g %n' \
   images/rootfs_overlay/system/etc/init/binder.rc
 
