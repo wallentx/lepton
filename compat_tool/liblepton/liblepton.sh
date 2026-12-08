@@ -454,6 +454,36 @@ function podman_attach()
     podman_attach_no_context_check "$@"
 }
 
+# Runs /system/bin/waitforprop in the current container (LEPTON_CONTEXT):
+#   wait_for_prop [-t SECONDS] KEY [VALUE]
+# Returns waitforprop's answer (0 matched, 2 usage error, 3 timeout), or 1 if the
+# container is not running (anymore). Any other exit status means waitforprop could
+# not run yet, e.g. podman exec failed (125-127) or, early during boot, the dynamic
+# linker failed (1) because /linkerconfig hasn't been generated yet: then retry.
+function wait_for_prop()
+{
+    local RET
+    while true; do
+        RET=0
+        podman_attach_no_context_check --no-term /system/bin/waitforprop "$@" </dev/null || RET=$?
+
+        case "$(podman container inspect -f '{{ .State.Status }}' "lepton-${LEPTON_CONTEXT}" 2>/dev/null)" in
+            created|configured|initialized)
+                # podman exec can't run anything yet
+                ;;
+            running)
+                if (( RET == 0 || RET == 2 || RET == 3 )); then
+                    return "${RET}"
+                fi
+                ;;
+            *)
+                return 1
+                ;;
+        esac
+        sleep 0.1
+    done
+}
+
 function guess_app_pid()
 {
     local PID="$(podman_attach --no-term sh -c "getprop ro.lepton.application_pid" 2>/dev/null)"

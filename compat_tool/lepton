@@ -576,6 +576,17 @@ EOF
         echo
         println "    ${_GREEN}$0 cleanup_all${_PLAIN}"
         ;;
+    wait_for_prop)
+        determine_app "${3:-}"
+        # No is_context_live check: this also works on a container that is still booting.
+        # Possibly long running, don't hold the lock
+        unlock_lepton
+        if [[ "${3:-}" != *".apk" ]]; then
+            wait_for_prop "${@:3}"
+        else
+            wait_for_prop "${@:4}"
+        fi
+        ;;
     apk_info)
         print_apk_info "${@:2}"
         ;;
