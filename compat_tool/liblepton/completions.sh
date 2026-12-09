@@ -56,6 +56,7 @@ _lepton_completions()
         kill_lldb_server
 
         apk_info
+        wait_for_prop
         version
     )
 
@@ -138,7 +139,7 @@ _lepton_completions()
             ;;
     esac
     case "${COMP_WORDS[1]}" in
-        apk_info|shell|attach|run|exec|kill|stop|logcat|logsetup|install_app|perfetto|extract|gdb_attach|lldb_attach|lldb_server|kill_gdb_server|kill_lldb_server)
+        apk_info|wait_for_prop|shell|attach|run|exec|kill|stop|logcat|logsetup|install_app|perfetto|extract|gdb_attach|lldb_attach|lldb_server|kill_gdb_server|kill_lldb_server)
             local IFS=$'\n'
             if [[ "${COMP_WORDS[1]}" != "apk_info" ]]; then
                 COMPREPLY+=( $(compgen -W "$(list_live_android_games "$cur")" -- "$cur") )
@@ -154,7 +155,7 @@ _lepton_completions()
             ;;
     esac
     case "${COMP_WORDS[1]}" in
-        shell|attach|run|exec|kill|stop|logcat|logsetup|install_app|perfetto|extract|gdb_attach|lldb_attach|lldb_server|kill_gdb_server|kill_lldb_server)
+        wait_for_prop|shell|attach|run|exec|kill|stop|logcat|logsetup|install_app|perfetto|extract|gdb_attach|lldb_attach|lldb_server|kill_gdb_server|kill_lldb_server)
             COMPREPLY+=( $(compgen -W "$(list_live_contexts)" -- "$cur") )
             ;;
         cleanup)

@@ -81,8 +81,8 @@ exec {xtrace_fd}> "${OWD}/lepton-sysbake-trace.txt"
 export BASH_XTRACEFD="${xtrace_fd}"
 LEPTON_ALLOW_KMSG=true LEPTON_FORCE_SOFTWARE=true LEPTON_DEBUG=true timeout 360s ./lepton sysbake
 
-rm -f "${WORKDIR}/sysbake/lepton-onboot"
-rm -f "${WORKDIR}/sysbake/lepton-on-app-exit"
+"${OWD}"/.ci_scripts/check-sysbake.sh "${WORKDIR}/sysbake"
+
 # fuse-overlayfs doesn't like this directory:
 rm -rf "${WORKDIR}/sysbake/ssh"
 sudo mkdir -p "${OWD}"/install

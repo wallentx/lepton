@@ -176,17 +176,10 @@ function setup_container()
     setup_props
 }
 
-function onexit_path()
-{
-    print "$(data_mount_path)/lepton-on-app-exit"
-}
-
 function start_container()
 {
     local CONTEXT="${1:-${LEPTON_CONTEXT}}"
     println "Launching lepton-${CONTEXT}"
-
-    rm -f "$(onexit_path)"
 
     ROOTFS="$(readlink -f "${LEPTON_DIR}"/../images/rootfs)"
     # --init=false is used to make sure our container init runs as PID=1,
@@ -263,16 +256,16 @@ function start_container()
         ) &
     fi
 
-    ONBOOT_PATH="/data/lepton-onboot"
-
-    # This waits for our `lepton_onboot.rc` to trigger, then deletes the file
+    # This returns once Android has booted (exit status 0), or once the container
+    # has stopped, if it was stopped before it finished booting (exit status 1).
     println "Waiting for boot..."
     (
         uninherit_lepton_lock
 
-        wait_for_container_file "${ONBOOT_PATH}"
+        LEPTON_CONTEXT="${CONTEXT}"
+        wait_for_prop sys.boot_completed 1 >/dev/null 2>/dev/null
     ) &
-    WAIT_FILE_PID="$!"
+    WAIT_BOOT_PID="$!"
 
     (
         while [[ -z "$(podman_attach pidof logd)" ]]; do
@@ -304,24 +297,24 @@ function start_container()
     ) &
     START_WORKAROUND2_PID="$!"
 
-    # If the container exits before the file lepton-onboot has been created
-    # it may have been stopped before it finished booting and we need to
-    # handle that
-    (
-        uninherit_lepton_lock
-
-        podman wait "lepton-${CONTEXT}" 2>/dev/null >/dev/null || true
-        pkill -P "${WAIT_FILE_PID}" 2>/dev/null || true
-    ) &
-    WAIT_PID="$!"
-
-    wait "${WAIT_FILE_PID}" 2>/dev/null >/dev/null
-    kill "${WAIT_PID}" 2>/dev/null || true
+    local BOOT_RET=0
+    wait "${WAIT_BOOT_PID}" 2>/dev/null >/dev/null || BOOT_RET=$?
     kill "${START_WORKAROUND_PID}" 2>/dev/null || true
     kill "${START_WORKAROUND2_PID}" 2>/dev/null || true
 
-    rm -f "$(data_mount_path)/${ONBOOT_PATH#/data/}"
-    println "Boot complete!"
+    # Above 128, `wait` was interrupted by a signal (e.g. CTRL+C) and the trap
+    # handler already ran: stop here, like set -e would for a plain `wait`.
+    if (( BOOT_RET > 128 )); then
+        exit "${BOOT_RET}"
+    fi
+
+    # Otherwise keep going either way: callers notice a stopped container in
+    # wait_for_container and tear down from there.
+    if (( BOOT_RET == 0 )); then
+        println "Boot complete!"
+    else
+        println "Container stopped before it finished booting!"
+    fi
 
     (
         # Wait 10s for app to start up, so that we can filter to only our PID's messages, if possible.
@@ -351,20 +344,13 @@ function start_container()
 function wait_for_container()
 {
     local CONTEXT="${1:-${LEPTON_CONTEXT}}"
-    local WAIT_FILE_PID=""
+    local IS_APP=false
 
     unlock_lepton
 
     if is_app; then
+        IS_APP=true
         println "Waiting for app $(get_app_id) to exit..."
-
-        (
-            uninherit_lepton_lock
-
-            wait_for_file "$(onexit_path)"
-        ) &
-
-        WAIT_FILE_PID="$!"
     else
         println "Waiting for ${CONTEXT} to exit..."
     fi
@@ -373,18 +359,18 @@ function wait_for_container()
     (
         uninherit_lepton_lock
 
-        podman wait "lepton-${CONTEXT}" 2>/dev/null >/dev/null || true
-        touch "$(onexit_path)"
+        if [[ "${IS_APP}" == "true" ]]; then
+            # Set by LeptonProcessObserver in system_server once the app exits
+            # (or never started). This also returns if the container stops.
+            LEPTON_CONTEXT="${CONTEXT}"
+            wait_for_prop lepton.app_exited true >/dev/null 2>/dev/null || true
+        else
+            podman wait "lepton-${CONTEXT}" 2>/dev/null >/dev/null || true
+        fi
     ) &
     WAIT_PID="$!"
 
-    if [[ -n "${WAIT_FILE_PID}" ]]; then
-        wait "${WAIT_FILE_PID}" 2>/dev/null >/dev/null
-
-        pkill -P "${WAIT_PID}" 2>/dev/null || true
-    else
-        wait "${WAIT_PID}" 2>/dev/null >/dev/null
-    fi
+    wait "${WAIT_PID}" 2>/dev/null >/dev/null
 
     # After the container has stopped, grab the lock
     lock_lepton
@@ -452,6 +438,36 @@ function podman_attach()
         exit 1
     fi
     podman_attach_no_context_check "$@"
+}
+
+# Runs /system/bin/waitforprop in the current container (LEPTON_CONTEXT):
+#   wait_for_prop [-t SECONDS] KEY [VALUE]
+# Returns waitforprop's answer (0 matched, 2 usage error, 3 timeout), or 1 if the
+# container is not running (anymore). Any other exit status means waitforprop could
+# not run yet, e.g. podman exec failed (125-127) or, early during boot, the dynamic
+# linker failed (1) because /linkerconfig hasn't been generated yet: then retry.
+function wait_for_prop()
+{
+    local RET
+    while true; do
+        RET=0
+        podman_attach_no_context_check --no-term /system/bin/waitforprop "$@" </dev/null || RET=$?
+
+        case "$(podman container inspect -f '{{ .State.Status }}' "lepton-${LEPTON_CONTEXT}" 2>/dev/null)" in
+            created|configured|initialized)
+                # podman exec can't run anything yet
+                ;;
+            running)
+                if (( RET == 0 || RET == 2 || RET == 3 )); then
+                    return "${RET}"
+                fi
+                ;;
+            *)
+                return 1
+                ;;
+        esac
+        sleep 0.1
+    done
 }
 
 function guess_app_pid()

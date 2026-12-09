@@ -312,9 +312,14 @@ case "${COMMAND}" in
         # Make sure we cleanup properly if something goes wrong
         trap "teardown_and_cleanup" INT TERM ERR
 
-        # We need to ensure that this file exists, it can take a little while to appear,
-        # especially problematic if we don't have the compile job above to wait a bit.
-        wait_for_file "$(data_mount_path)/system/packages.xml"
+        # start_container returns once sys.boot_completed=1, but also if the
+        # container stopped before that. The package manager has written
+        # packages.xml by the time Android reports boot completed.
+        if ! wait_for_prop -t 0 sys.boot_completed 1 >/dev/null 2>/dev/null; then
+            println "ERROR: The sysbake container did not finish booting!" >&2
+            teardown_and_cleanup
+            exit 1
+        fi
 
         println "Waiting for com.android.systemui profile to be initialized..."
         SYSTEMUI_PROFILE_DIR="$(data_mount_path)/misc/profiles/cur/0/com.android.systemui/"
@@ -575,6 +580,17 @@ EOF
         println "To wipe out all baked state (typically unnecessary) use cleanup_all:"
         echo
         println "    ${_GREEN}$0 cleanup_all${_PLAIN}"
+        ;;
+    wait_for_prop)
+        determine_app "${3:-}"
+        # No is_context_live check: this also works on a container that is still booting.
+        # Possibly long running, don't hold the lock
+        unlock_lepton
+        if [[ "${3:-}" != *".apk" ]]; then
+            wait_for_prop "${@:3}"
+        else
+            wait_for_prop "${@:4}"
+        fi
         ;;
     apk_info)
         print_apk_info "${@:2}"

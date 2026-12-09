@@ -54,34 +54,6 @@ function lepton_basename()
     print "${1##*/}"
 }
 
-function wait_for_file()
-{
-    local FILE="$(lepton_basename "${1}")"
-    local DIR="$(dirname "${1}")"
-    local ALLOW_PREEXIST="${2:-}"
-    mkdir -p "${DIR}"
-    (
-        uninherit_lepton_lock
-
-        inotifywait -qq -e modify -e moved_to -e create -e delete_self --include="^${DIR}/(${FILE})?\$" "${DIR}"
-    ) 2>/dev/null >/dev/null &
-    local INOTIFY_PID="$!"
-
-    if [[ "${ALLOW_PREEXIST}" != "--allow-preexist" ]] && [[ -e "${1}" ]]; then
-        kill "${INOTIFY_PID}" 2>/dev/null >/dev/null || true
-    fi
-    wait "${INOTIFY_PID}" 2>/dev/null >/dev/null || true
-}
-
-function wait_for_container_file()
-{
-    if [[ "${1}" == "/data/"* ]]; then
-        wait_for_file "$(data_mount_path)/${1#/data/}" "${2:-}"
-    else
-        die "Can't wait for file outside of /data: \"${1}\"."
-    fi
-}
-
 STEAM_LOG_PATH="$HOME/.steam/steam/logs"
 
 function lepton_version()

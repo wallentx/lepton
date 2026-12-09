@@ -148,6 +148,9 @@ case "$1" in
         ${OWD}/tests/test-realpath.sh
         ;;
     13)
+        ${OWD}/tests/test-bake.sh
+        ;;
+    14)
         ${OWD}/tests/test-repeated-start.sh
         ;;
 esac

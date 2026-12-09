@@ -1,13 +1,5 @@
 #!/bin/bash
 
-_RED="RED: "
-_GREEN="GREEN: "
-_PLAIN="PLAIN: "
-
-sed -i "s/_RED=\".*\"/_RED=\"RED: \"/g" lepton
-sed -i "s/_GREEN=\".*\"/_GREEN=\"GREEN: \"/g" lepton
-sed -i "s/_PLAIN=\".*\"/_PLAIN=\"PLAIN: \"/g" lepton
-
 function test_log()
 {
     echo "${TEST_PREFIX}$*"
@@ -18,7 +10,7 @@ function monitor_logcat()
 {
     while true; do
         sleep 1
-        ./lepton logcat "$1" --full | sed "s/^/[$1] /" | while IFS= read -r line; do
+        lepton logcat "$1" --full | sed "s/^/[$1] /" | while IFS= read -r line; do
                 echo "${line}" >> "${TEST_LOGFILE}"
             done
     done || true
@@ -26,16 +18,17 @@ function monitor_logcat()
 
 function test_failure()
 {
-    ./lepton ps >> "${TEST_LOGFILE}"
+    lepton ps >> "${TEST_LOGFILE}"
     ps fax >> "${TEST_LOGFILE}"
     dmesg >> "${TEST_LOGFILE}"
     test_log "TEST FAILED, CHECK ARTIFACTS FOR DETAILED LOGS!"
+    kill -9 "${TEST_PID}"
     exit 1
 }
 
 function print_screen()
 {
-    ./lepton run "$1" screencap -p > screen.png
+    lepton run "$1" screencap -p > screen.png
     test_log "$(chafa -s 640 --symbols all screen.png)"
 }
 
@@ -77,6 +70,60 @@ function wait_for_start()
     return 0
 }
 
+# Waits up to 30 seconds until a process matching the pgrep arguments exists, e.g.
+# `wait_for_process lldb-server`, `wait_for_process -x lldb` (exact name, so that
+# lldb-server doesn't count) or `wait_for_process -f org.some.app` (full command line).
+function wait_for_process()
+{
+    local end=$((SECONDS + 30))
+    until pgrep "$@" >/dev/null; do
+        if (( SECONDS >= end )); then
+            test_log "process '$*' failed to spin up within 30 seconds."
+            return 1
+        fi
+        test_log "Waiting for '$*' to start"
+        sleep 1
+    done
+    return 0
+}
+
+# Waits up to 30 seconds until no process matches the pgrep arguments anymore.
+function wait_for_process_exit()
+{
+    local end=$((SECONDS + 30))
+    while pgrep "$@" >/dev/null; do
+        if (( SECONDS >= end )); then
+            test_log "process '$*' failed to exit within 30 seconds."
+            return 1
+        fi
+        test_log "Waiting for '$*' to exit"
+        sleep 1
+    done
+    return 0
+}
+
+# Waits until something on this host listens on TCP port $1 (IPv4 or IPv6), for up
+# to $2 (default 30) seconds. Unlike connecting to it, this doesn't use up the one
+# connection of a `busybox nc -l` and doesn't depend on which address it binds to.
+function wait_for_listen()
+{
+    local port="$1" max_time="${2:-30}"
+    local end=$((SECONDS + max_time))
+    local hex
+    hex="$(printf '%04X' "${port}")"
+    # local_address is ADDR:PORT in hex, state 0A is LISTEN
+    until { cat /proc/net/tcp; cat /proc/net/tcp6 2>/dev/null || true; } |
+            awk -v port=":${hex}" '$4 == "0A" && substr($2, length($2) - 4) == port { found = 1 } END { exit !found }'; do
+        if (( SECONDS >= end )); then
+            test_log "port ${port} is not listening after ${max_time} seconds."
+            return 1
+        fi
+        test_log "Waiting for port ${port} to listen"
+        sleep 1
+    done
+    return 0
+}
+
 function wait_for_boot()
 {
     local name="$1" max_time="${2:-30}"
@@ -99,7 +146,7 @@ function wait_for_boot()
             test_log "container $name failed to reach boot complete within ${max_time} seconds."
             return 1
         fi
-        if timeout -k 5 "$left" ./lepton run "$name" sh -c \
+        if timeout -k 5 "$left" lepton run "$name" sh -c \
             'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 0.2; done' 2>/dev/null; then
             return 0
         fi
@@ -118,7 +165,7 @@ function wait_for_app()
     local pids state
 
     while :; do
-        pids="$(./lepton run "$container" pidof "$app" 2>/dev/null || true)"
+        pids="$(lepton run "$container" pidof "$app" 2>/dev/null || true)"
         pids="${pids//$'\r'/}"
         # Only accept real PIDs, not error text that ended up on stdout.
         if grep -qE '^[[:space:]]*[0-9]+([[:space:]]+[0-9]+)*[[:space:]]*$' <<< "$pids"; then
@@ -129,8 +176,8 @@ function wait_for_app()
             test_log "app ${app} failed to start in ${container} within ${max_time} seconds."
             state="$(container_state "$container")"
             if [[ "$state" == "green" ]]; then
-                ./lepton run "$container" getprop 2>&1 || true
-                ./lepton run "$container" dumpsys 2>&1 || true
+                lepton run "$container" getprop 2>&1 || true
+                lepton run "$container" dumpsys 2>&1 || true
             else
                 test_log "container ${container} is no longer running (state: ${state:-gone})"
             fi
@@ -151,5 +198,20 @@ function wait_for_app()
 function get_ns_pids()
 {
     awk '/^NSpid:/ {for (i=2; i<=NF; i++) print $i}' /proc/$(pidof "$1")/status
+}
+
+function prepare_tests()
+{
+    export TEST_PID="$$"
+
+    export PATH="$(pwd):$PATH"
+
+    export _RED="RED: "
+    export _GREEN="GREEN: "
+    export _PLAIN="PLAIN: "
+
+    sed -i "s/_RED=\"\"/_RED=\"RED: \"/g" "$(which lepton)"
+    sed -i "s/_GREEN=\"\"/_GREEN=\"GREEN: \"/g" "$(which lepton)"
+    sed -i "s/_PLAIN=\"\"/_PLAIN=\"PLAIN: \"/g" "$(which lepton)"
 }
 

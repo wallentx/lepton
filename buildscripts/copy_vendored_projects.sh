@@ -12,6 +12,9 @@ ANDROID_ROOT="${IMAGE_DIR}/output"
 # are reflected without needing to push changes up to the actual repositories.
 mkdir -p "${ANDROID_ROOT}/device/valve/lepton"
 rsync -Pa --delete "${IMAGE_DIR}/android_device_valve_lepton/" "${ANDROID_ROOT}/device/valve/lepton"
+# Sources shared by all images (see image-common/README.md)
+mkdir -p "${ANDROID_ROOT}/device/valve/lepton-common"
+rsync -Pa --delete "${REPO_ROOT}/image-common/" "${ANDROID_ROOT}/device/valve/lepton-common"
 mkdir -p "${ANDROID_ROOT}/hardware/waydroid"
 rsync -Pa --delete "${IMAGE_DIR}/android_hardware_waydroid/" "${ANDROID_ROOT}/hardware/waydroid"
 mkdir -p "${ANDROID_ROOT}/vendor/extra"

@@ -27,6 +27,8 @@ This repository is split between two pieces:
 
 * `image-11`/`image-14`: This builds an Android root filesystem.  This root filesystem is the container image within which games are launched.
 
+* `image-common`: Sources shared by all images (e.g. small native tools), copied into each image's Android tree at build time.
+
 * `compat_tool`: This is the containerization tool that Steam invokes to launch a game within the image built previously. You can find more information about it in it's [readme](compat_tool/README.md)
 
 

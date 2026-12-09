@@ -1,30 +1,30 @@
 From 6c00735d901f01788fc0531152a9625222cd7e73 Mon Sep 17 00:00:00 2001
 From: Elliot Saba <sabae@valvesoftware.com>
 Date: Thu, 2 Jan 2025 14:23:29 -0800
-Subject: [PATCH 12/22] lepton: Add Process Observer to touch a file when our
+Subject: [PATCH 12/22] lepton: Add Process Observer to set a property when our
  process exits
 
-This allows lepton on the outside to wait for the creation of this
-file to then shut down the container when the process inside of the
-container exits.
+This sets lepton.app_exited=true when the process inside of the container
+exits, so that lepton on the outside, which waits for this property, can
+shut down the container.
 
 Additionally if the process doesn't start at all within a configurable time,
-we touch the same file to make lepton exit and avoid having empty containers
+we set the same property to make lepton exit and avoid having empty containers
 hanging around.
 
 Change-Id: I7f552afded537308f690e656a5593c7306ea2bf8
 ---
- .../android/server/LeptonProcessObserver.java | 116 ++++++++++++++++++
+ .../android/server/LeptonProcessObserver.java | 115 ++++++++++++++++++
  .../java/com/android/server/SystemServer.java |   6 +
- 2 files changed, 122 insertions(+)
+ 2 files changed, 121 insertions(+)
  create mode 100644 services/core/java/com/android/server/LeptonProcessObserver.java
 
 diff --git a/services/core/java/com/android/server/LeptonProcessObserver.java b/services/core/java/com/android/server/LeptonProcessObserver.java
 new file mode 100644
-index 000000000000..0f1dd3fafb25
+index 000000000000..ed8a5a186b94
 --- /dev/null
 +++ b/services/core/java/com/android/server/LeptonProcessObserver.java
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,115 @@
 +package com.android.server;
 +
 +import android.app.ActivityManager;
@@ -37,8 +37,6 @@ index 000000000000..0f1dd3fafb25
 +import android.util.Log;
 +import com.android.server.SystemService;
 +import com.android.server.LocalServices;
-+import java.io.File;
-+import java.io.IOException;
 +
 +import android.os.Handler;
 +import android.os.Looper;
@@ -73,7 +71,7 @@ index 000000000000..0f1dd3fafb25
 +        Runnable timeoutRunnable = () -> {
 +            if (targetPid == 0) {
 +                Log.e(TAG, "Target app (" + targetProcessName + ") did not start.");
-+                touchExitFile();
++                signalAppExited();
 +            }
 +        };
 +        handler.postDelayed(timeoutRunnable, timeout * 1000);
@@ -126,18 +124,19 @@ index 000000000000..0f1dd3fafb25
 +        public void onProcessDied(int pid, int uid) {
 +            Log.i(TAG, "Process died: " + pid);
 +            if (targetPid != 0 && pid == targetPid) {
-+                touchExitFile();
++                signalAppExited();
 +            }
 +        }
 +    };
 +
-+    private void touchExitFile() {
-+        File file = new File("/data/lepton-on-app-exit");
++    // lepton on the host waits for this property, see wait_for_container() in liblepton.sh
++    private static final String EXITED_PROPERTY = "lepton.app_exited";
++
++    private void signalAppExited() {
 +        try {
-+            file.createNewFile();
-+        } catch (IOException e) {
-+            // Handle potential I/O exceptions
-+            System.err.println("IOException occurred: " + e.getMessage());
++            SystemProperties.set(EXITED_PROPERTY, "true");
++        } catch (RuntimeException e) {
++            Log.e(TAG, "Failed to set " + EXITED_PROPERTY + ": " + e.getMessage());
 +        }
 +    }
 +}
