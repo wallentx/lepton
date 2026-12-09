@@ -34,6 +34,12 @@ function setup_props()
         props_echo "ro.lepton.devmode=false"
     fi
 
+    # Android 12+ writes packages.xml etc. as binary XML by default; lepton parses
+    # packages.xml with grep/sed, so keep it as text.
+    if [[ "$(android_sdk_version)" != "30" ]]; then
+        props_echo "persist.sys.binary_xml=false"
+    fi
+
     props_echo "ro.vendor.v4l2_codec2.encoder.supported.h264=true"
     props_echo "ro.vendor.v4l2_codec2.encoder.supported.vp8=true"
     props_echo "ro.vendor.v4l2_codec2.encoder.supported.vp9=true"
