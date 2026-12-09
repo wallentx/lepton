@@ -151,22 +151,11 @@ function preload_app_resources()
     fi
 }
 
-APP_FLATSCREEN_FILE="${APP_DIR}/lepton-show-flatscreen"
-
-function app_wants_flatscreen()
+# A development container (such as `lepton start dev`), i.e. one that doesn't run a
+# specific app.
+function is_dev_container()
 {
-    if ! is_steamlaunch && ! is_app; then
-        APP_WANTS_FLATSCREEN="true"
-    fi
-
-    # Allow certain dev workloads (such as `gfxreconstruct`) to explicitly request
-    # headless operation through their context name, and make that override any
-    # other logic we've got above, except for `APP_FLATSCREEN_FILE`.
-    if [[ "${LEPTON_CONTEXT:-}" == headless-* ]]; then
-        APP_WANTS_FLATSCREEN="false"
-    fi
-
-    [[ "${APP_WANTS_FLATSCREEN:-false}" == "true" ]] || [[ -f "${APP_FLATSCREEN_FILE}" ]]
+    ! is_sysbake && ! is_steamlaunch && ! is_app
 }
 
 function run_app_commands()

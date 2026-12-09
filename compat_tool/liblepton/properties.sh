@@ -149,13 +149,17 @@ function setup_props()
     props_echo "waydroid.pulse_runtime_path=/waydroid/xdg/pulse"
     props_echo "waydroid.stub_sensors_hal=1"
 
-    # Only show the 2d screen if we're not baking and our app requests it.
-    if ! is_sysbake && app_wants_flatscreen; then
-        props_echo "waydroid.wayland_display=wayland-0"
+    # Lepton is never headless. The hwcomposer only ever shows the windows of
+    # `lepton.active_app_id` (and whatever is on top of them) in a single window, and only
+    # once that app has actually drawn something itself (splash screens don't count).
+    # Apps that never display anything (e.g. VR apps) therefore never get a window, and
+    # neither do containers without an app (e.g. when baking).
+    props_echo "waydroid.wayland_display=wayland-0"
+    if is_dev_container; then
+        # Development containers show the whole Android UI instead, even when an app has
+        # been installed into them (which sets `lepton.active_app_id`).
+        props_echo "lepton.show_full_ui=true"
         props_echo "waydroid.background_start=false"
-        props_echo "lepton.headless=false"
-    else
-        props_echo "lepton.headless=true"
     fi
 
     props_echo "lepton.active_app_launch_timeout=${LEPTON_APP_LAUNCH_TIMEOUT:-60}"

@@ -580,7 +580,7 @@ lepton stop test-apk.apk
 killall lldb || true
 kill "${LOGCAT_PID}"
 
-test_log "Testing APP_WANTS_FLATSCREEN"
+test_log "Testing window properties"
 
 monitor_logcat test-apk.apk &
 LOGCAT_PID="$!"
@@ -589,24 +589,14 @@ LOGCAT_PID="$!"
 
 wait_for_boot test-apk.apk
 
-if [[ "$(lepton run test-apk.apk getprop lepton.headless)" != "true" ]]; then
-    test_log "test failed, because lepton.headless != true"
+# App containers only show the app's own windows, never the full Android UI.
+if [[ "$(./lepton run test-apk.apk getprop lepton.show_full_ui)" == "true" ]]; then
+    test_log "test failed, because lepton.show_full_ui == true"
     test_failure
 fi
 
-lepton stop test-apk.apk
-
-kill "${LOGCAT_PID}"
-
-monitor_logcat test-apk.apk &
-LOGCAT_PID="$!"
-
-(APP_WANTS_FLATSCREEN=true lepton start test-apk.apk || test_failure) &
-
-wait_for_boot test-apk.apk
-
-if [[ "$(lepton run test-apk.apk getprop lepton.headless)" != "false" ]]; then
-    test_log "test failed, because lepton.headless != false"
+if [[ -z "$(./lepton run test-apk.apk getprop lepton.active_app_id)" ]]; then
+    test_log "test failed, because lepton.active_app_id is empty"
     test_failure
 fi
 

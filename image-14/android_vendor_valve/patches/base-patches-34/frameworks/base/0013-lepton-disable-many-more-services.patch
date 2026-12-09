@@ -94,7 +94,7 @@ index 976b0208d133..678dd432166a 100644
          boolean enableVrService = context.getPackageManager().hasSystemFeature(
                  PackageManager.FEATURE_VR_MODE_HIGH_PERFORMANCE);
  
-+        boolean leptonIsHeadless = SystemProperties.getBoolean("lepton.headless", false);
++        boolean leptonIsHeadless = !SystemProperties.getBoolean("lepton.show_full_ui", true);
 +
          // For debugging RescueParty
          if (Build.IS_DEBUGGABLE && SystemProperties.getBoolean("debug.crash_system", false)) {
