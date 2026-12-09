@@ -111,6 +111,17 @@ function setup_mounts()
         mkdir -p "${DATA_WORKDIR}"
         podman_cmdline -v "${BAKED_SYSTEM_DATA_DIR}:/data:O,upperdir=${DATA_OVERLAY_UPPERDIR},workdir=${DATA_WORKDIR}"
 
+        # The data overlay is kept between launches, so it still contains the
+        # /data/data/<app id> symlink to the persistent data path from the last
+        # launch. PackageManager fails to prepare the app data dir at boot if it
+        # is a symlink. Android 11 only logs an error, but newer versions try to
+        # recover by destroying and recreating the app data dir, which replaces
+        # our symlink with an empty directory. Remove the symlink before boot and
+        # recreate it after boot, see link_app_data_commands.
+        if is_app && [[ -L "${DATA_OVERLAY_UPPERDIR}/data/$(get_app_id)" ]]; then
+            rm -f "${DATA_OVERLAY_UPPERDIR}/data/$(get_app_id)"
+        fi
+
         # We need to mount this dir for dev contexts/*.apk contexts
         mkdir -p "${LEPTON_DATA_DIR}"
         podman_mount_entry "${LEPTON_DATA_DIR}" "${LEPTON_DATA_DIR}" rw
@@ -276,6 +287,12 @@ function generate_app_launch_rc()
     # Only do this if we actually have an app we're trying to launch
     if is_app; then
         println "on property:sys.boot_completed=1 && property:ro.lepton.app_baked=1" >>"${APP_LAUNCH_RC}"
+
+        # If the app is not baked, continue_boot_after_bake links the app data
+        # before setting ro.lepton.app_baked, otherwise do it here.
+        if is_app_baked; then
+            println "    exec -- /system/bin/sh -c \"$(link_app_data_commands)\"" >>"${APP_LAUNCH_RC}"
+        fi
 
         # Make sure the obb symlink is in order.
         local APP_ID="$(get_app_id)"
@@ -675,13 +692,19 @@ function ensure_permissions_ok()
     fi
 }
 
+# Point /data/data/<app id> at the persistent data path. This must happen after
+# PackageManager prepared the app data dir during boot, since it can't handle
+# a symlink there.
+function link_app_data_commands()
+{
+    print "rm -rf /data/data/$(get_app_id); ln -s ${STEAM_COMPAT_DATA_PATH}/internal/$(get_app_id) /data/data/$(get_app_id)"
+}
+
 function continue_boot_after_bake()
 {
     # Allow the launch to proceed.
     if is_app; then
-        podman_attach sh -c "rm -rf /data/data/$(get_app_id); \
-                             ln -s ${STEAM_COMPAT_DATA_PATH}/internal/$(get_app_id) /data/data/$(get_app_id); \
-                             setprop ro.lepton.app_baked 1"
+        podman_attach sh -c "$(link_app_data_commands); setprop ro.lepton.app_baked 1"
     else
         podman_attach sh -c "setprop ro.lepton.app_baked 1"
     fi
