@@ -161,6 +161,8 @@ function podman_network_options()
 
     PODMAN_NETWORK_OPTIONS+=" --no-splice"
 
+    PODMAN_NETWORK_OPTIONS+=" --log-file=/dev/null"
+
     # Since the dns is configured to this address in generate_ipconfig_txt we
     # need to forward requests on it.
     PODMAN_NETWORK_OPTIONS+=" --dns-forward $(podman_subnet).1"
