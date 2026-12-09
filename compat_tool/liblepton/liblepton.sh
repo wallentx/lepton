@@ -14,14 +14,6 @@ STEAMAPPS_PATH="${STEAM_PATH}/steamapps"
 
 APK_AUTO_INSTALL_DIR="${HOME}/lepton_auto_install_apks"
 
-ADB="/usr/lib/android-sdk/platform-tools/adb"
-if [[ ! -e "${ADB}" ]]; then
-    ADB="$(which adb)"
-    if [[ ! -e "${ADB}" ]]; then
-        println "ERROR: adb not found."
-    fi
-fi
-
 MDNS_PUBLISH_PATH="${LEPTON_DIR}/mdns_publisher/bin/lepton-mdns-publish"
 
 # Include our libraries of functionality
@@ -544,43 +536,43 @@ function install_app()
 
         ret=0
 
-        # Deliberately using a different port as to not mess with the users
-        # adb server.
-        local ADB_PORT="$(adb_port)"
-        local TEMP_PORT=$((ADB_PORT + 10000))
         # Installing copies the .apk several times and can take minutes on slow
         # storage. Give up if it takes far longer than that instead of hanging.
         local INSTALL_TIMEOUT="${LEPTON_APP_INSTALL_TIMEOUT:-600}"
-        # Kill first to remove old connections
-        "$ADB" -P "${TEMP_PORT}" kill-server 2>/dev/null
-        "$ADB" -P "${TEMP_PORT}" connect localhost:"${ADB_PORT}" >/dev/null 2>/dev/null
-        if ! timeout "${INSTALL_TIMEOUT}" "$ADB" -P "${TEMP_PORT}" -s "localhost:${ADB_PORT}" wait-for-device; then
-            println "Device did not become available, installation will likely fail!"
-        fi
         if ! is_steamlaunch; then
             if [[ -f "${APP_ID_FILE}" ]]; then
-                "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" push "${APP_ID_FILE}" /data/steam_app
+                podman cp "${APP_ID_FILE}" lepton-"${LEPTON_CONTEXT}:/data/steam_app"
             fi
             if [[ -f "${UE_COMMANDLINE_FILE}" ]]; then
-                "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" push "${UE_COMMANDLINE_FILE}" /data/steam_app
+                podman cp "${UE_COMMANDLINE_FILE}" lepton-"${LEPTON_CONTEXT}:/data/steam_app"
             fi
             if [[ -z "${LEPTON_MOUNT_OBB_DIR:-}" ]]; then
-                if [[ -n "${OBB_DIR_IS_APK_DIR}" ]]; then
-                    "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" push "${OBB_DIR}/"*.obb /data/steam_app 2>/dev/null || true
-                else
-                    "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" shell mkdir /data/steam_app/obb
-                    "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" push "${OBB_DIR}/"*.obb /data/steam_app/obb 2>/dev/null || true
+                local OBB_DEST="/data/steam_app"
+                if [[ "${OBB_DIR_IS_APK_DIR}" != "true" ]]; then
+                    OBB_DEST="/data/steam_app/obb"
+                    podman_attach --no-term mkdir -p "${OBB_DEST}" || true
                 fi
+                # podman cp only takes a single source, and having no obbs is
+                # not an error, so copy them one at a time.
+                local OBB
+                for OBB in "${OBB_DIR}/"*.obb; do
+                    if [[ -e "${OBB}" ]]; then
+                        podman cp "${OBB}" "lepton-${LEPTON_CONTEXT}:${OBB_DEST}" || true
+                    fi
+                done
             fi
         fi
         local INSTALL_RET=0
         if is_steamlaunch; then
             # If it's a steamlaunch we can use a shortcut:
             # Since we mount the apk folder into the container,
-            # there is no streaming via adb needed.
-            timeout "${INSTALL_TIMEOUT}" "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" shell pm install -g "\"${APK_PATH}\"" || INSTALL_RET=$?
+            # there is no streaming needed.
+            podman_attach --no-term timeout "${INSTALL_TIMEOUT}" pm install -g "${APK_PATH}" || INSTALL_RET=$?
         else
-            timeout "${INSTALL_TIMEOUT}" "$ADB" -P "${TEMP_PORT}" -s localhost:"${ADB_PORT}" install -g "${APK_PATH}" || INSTALL_RET=$?
+            # Stream the apk via stdin. pm needs the size up front for that, and
+            # no tty must be allocated, as it would mangle the binary data.
+            local APK_SIZE="$(stat -c %s "${APK_PATH}")"
+            podman_attach --no-term timeout "${INSTALL_TIMEOUT}" pm install -g -S "${APK_SIZE}" <"${APK_PATH}" || INSTALL_RET=$?
         fi
         if [[ "${INSTALL_RET}" != "0" ]]; then
             if [[ "${INSTALL_RET}" == "124" ]]; then
@@ -599,8 +591,6 @@ function install_app()
             clear_baked_app_data "app installation failure"
             ret=1
         fi
-        # Can't leave processes around, otherwise we'd break closing the app.
-        "$ADB" -P "${TEMP_PORT}" kill-server 2>/dev/null
 
         return $ret
     )
