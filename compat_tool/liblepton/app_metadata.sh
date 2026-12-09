@@ -50,6 +50,7 @@ function extract_app_last_depot_version()
 }
 
 APP_PACKAGE_ID=""
+APP_ACTIVITY=""
 function get_app_id()
 {
     if is_app; then
@@ -70,10 +71,42 @@ function extract_app_activity()
 
 function extract_app_hash()
 {
-    sha256sum "${1:-$(get_apk_path)}" | awk '{print $1}'
+    local APK_PATH="${1:-$(get_apk_path)}"
+    if [[ -n "${EXTRACTED_APP_HASH}" ]] && [[ "${APK_PATH}" == "${APK_INFO_PATH}" ]]; then
+        print "${EXTRACTED_APP_HASH}"
+    else
+        "${APK_INFO_EXTRACTOR_PATH}" --print-app-hash "${APK_PATH}"
+    fi
 }
 
-APP_ACTIVITY=""
+# Prints, one per line: app id, app hash, app version, min sdk version and
+# activity name. The activity name line is missing if there is none.
+function extract_apk_info()
+{
+    "${APK_INFO_EXTRACTOR_PATH}" --print-app-id --print-app-hash --print-app-version \
+        --print-min-sdk-version --print-activity-name "${1:-$(get_apk_path)}"
+}
+
+# Gets everything we need from the apk with a single apk-info-extractor
+# invocation, so that get_app_id, get_app_activity and extract_app_hash don't
+# each have to run it. Must not be called in a subshell, or the results are lost.
+APK_INFO_PATH=""
+EXTRACTED_APP_HASH=""
+APP_VERSION=""
+APP_MIN_SDK_VERSION=""
+function load_apk_info()
+{
+    local APK_PATH="${1:-$(get_apk_path)}"
+    local INFO=()
+    mapfile -t INFO < <(extract_apk_info "${APK_PATH}" || true)
+    APK_INFO_PATH="${APK_PATH}"
+    APP_PACKAGE_ID="${INFO[0]:-}"
+    EXTRACTED_APP_HASH="${INFO[1]:-}"
+    APP_VERSION="${INFO[2]:-}"
+    APP_MIN_SDK_VERSION="${INFO[3]:-}"
+    APP_ACTIVITY="${INFO[4]:-}"
+}
+
 function get_app_activity()
 {
     if [[ -z "${APP_ACTIVITY}" ]]; then

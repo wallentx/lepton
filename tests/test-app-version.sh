@@ -20,6 +20,11 @@ mkdir -p "${STEAM_COMPAT_DATA_PATH}"
 mkdir -p "${STEAM_COMPAT_SHADER_PATH}"
 mkdir -p "${STEAM_FOSSILIZE_DUMP_PATH}"
 
+function extract_app_hash()
+{
+    liblepton/apk_extractor/bin/apk-info-extractor --print-app-hash "$1"
+}
+
 cp tests/test-apk.apk "${STEAM_COMPAT_INSTALL_PATH}"
 
 tee /home/steamos/.local/share/Steam/steamapps/appmanifest_testapp.acf <<EOF
@@ -52,8 +57,8 @@ lepton stop testapp
 
 kill "${LOGCAT_PID}"
 
-if [[ "$(sha256sum tests/test-apk.apk | awk '{print $1}')" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
-    test_log "app_depot_version was stored improperly."
+if [[ "$(extract_app_hash tests/test-apk.apk)" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
+    test_log "app_depot_version was stored improperly $(extract_app_hash tests/test-apk.apk) != $(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash) (1)."
     test_failure
 fi
 
@@ -78,12 +83,12 @@ sleep 80
 
 lepton stop testapp
 
-if [[ "$(sha256sum tests/test-apk2.apk | awk '{print $1}')" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
-    test_log "app_depot_version was stored improperly."
+if [[ "$(extract_app_hash tests/test-apk2.apk)" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
+    test_log "app_depot_version was stored improperly $(extract_app_hash tests/test-apk2.apk) != $(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash) (2)."
     test_failure
 fi
 
-if [[ "$(sha256sum tests/test-apk.apk | awk '{print $1}')" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
+if [[ "$(extract_app_hash tests/test-apk.apk)" != "$(cat ${STEAM_COMPAT_DATA_PATH}/baked/app_hash)" ]]; then
     test_log "stored app_depot_version did not change."
     test_failure
 fi

@@ -62,13 +62,11 @@ function prepare_baked_data_for_removal()
     local DATA_DIR="$(data_mount_path $@)"
     if [[ -d "${DATA_DIR}" ]]; then
         chmod -R 700 "${DATA_DIR}"
-        rm -rf "${DATA_DIR}"
     fi
 
     local APPDATA_DIR="$(app_datadir $@)"
     if [[ -d "${APPDATA_DIR}" ]]; then
         chmod -R 700 "${APPDATA_DIR}"
-        rm -rf "${APPDATA_DIR}"
     fi
 }
 
@@ -967,12 +965,14 @@ function remove_context()
 
 function print_apk_info()
 {
-    if [[ -n "${APP_PACKAGE_ID:-}" ]]; then
-        echo "APP ID: ${APP_PACKAGE_ID}"
+    local INFO=()
+    if [[ "$1" == "${APK_INFO_PATH:-}" ]]; then
+        INFO=("${APP_PACKAGE_ID}" "${EXTRACTED_APP_HASH}" "${APP_VERSION}" "${APP_MIN_SDK_VERSION}" "${APP_ACTIVITY}")
     else
-        echo "APP ID: $("${APK_INFO_EXTRACTOR_PATH}" --print-app-id "$1")"
+        mapfile -t INFO < <(extract_apk_info "$1" || true)
     fi
-    echo "ACTIVITY NAME: $("${APK_INFO_EXTRACTOR_PATH}" --print-activity-name "$1")"
-    echo "APP VERSION: $("${APK_INFO_EXTRACTOR_PATH}" --print-app-version "$1")"
-    echo "MIN SDK VERSION: $("${APK_INFO_EXTRACTOR_PATH}" --print-min-sdk-version "$1")"
+    echo "APP ID: ${INFO[0]:-}"
+    echo "ACTIVITY NAME: ${INFO[4]:-}"
+    echo "APP VERSION: ${INFO[2]:-}"
+    echo "MIN SDK VERSION: ${INFO[3]:-}"
 }

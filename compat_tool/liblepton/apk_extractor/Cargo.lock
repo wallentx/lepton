@@ -76,6 +76,7 @@ dependencies = [
  "axmldecoder",
  "clap",
  "quick-xml",
+ "sha2",
  "zip",
 ]
 
