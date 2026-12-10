@@ -643,8 +643,32 @@ function log_moved_dirs()
 MOVED_INACCESSIBLE=""
 # The Steam depot does not keep file permissions, so the CI saves them with
 # getfacl into these files (paths relative to the Lepton install directory).
-LEPTON_ACL_FILES=(compat_tool.acl images/rootfs.acl)
+# The full ones cover every file of the compat tool and the rootfs: they are
+# restored for app launches into a new depot (see restore_permissions --full).
+LEPTON_FULL_ACL_FILES=(compat_tool.acl images/rootfs.acl)
+# The boot ones cover the few files that Android checks while booting: they
+# are restored on every start.
+LEPTON_BOOT_ACL_FILES=(rootfs-boot.acl sysbake.acl)
 
+# Restores the permissions from the given ACL files that exist, relative to the
+# Lepton install directory. Returns 1 if one of them failed.
+function restore_acl_files()
+{
+    local ACL_FILE
+    local RESULT=0
+    for ACL_FILE in "$@"; do
+        if [[ -f "${ACL_FILE}" ]]; then
+            if ! setfacl --restore="${ACL_FILE}"; then
+                println "WARNING: Failed to restore some file permissions from ${ACL_FILE}."
+                RESULT=1
+            fi
+        fi
+    done
+    return "${RESULT}"
+}
+
+# restore_permissions [--full]: restores the boot permissions, and with --full
+# first the permissions of every file of the compat tool and the rootfs.
 function restore_permissions()
 {
     if ! command -v setfacl >/dev/null; then
@@ -652,14 +676,16 @@ function restore_permissions()
         return 0
     fi
 
-    local ACL_FILE
-    for ACL_FILE in "${LEPTON_ACL_FILES[@]}"; do
-        if [[ -f "${LEPTON_DIR}/../${ACL_FILE}" ]]; then
-            if ! (cd "${LEPTON_DIR}/.." && setfacl --restore="${ACL_FILE}"); then
-                println "WARNING: Failed to restore some file permissions from ${ACL_FILE}."
-            fi
-        fi
-    done
+    pushd "${LEPTON_DIR}/.." >/dev/null || return 0
+
+    if [[ "${1:-}" == "--full" ]]; then
+        println "Restoring all file permissions..."
+        restore_acl_files "${LEPTON_FULL_ACL_FILES[@]}" || true
+    fi
+
+    restore_acl_files "${LEPTON_BOOT_ACL_FILES[@]}" || true
+
+    popd >/dev/null || true
 }
 
 function ensure_permissions_ok()

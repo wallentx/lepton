@@ -164,7 +164,6 @@ case "${COMMAND}" in
 
         ensure_permissions_ok
 
-        restore_permissions
         autobake
         #preload_app_resources
 
@@ -182,8 +181,12 @@ case "${COMMAND}" in
 
         # We need to do this before starting/setting up the container
         # otherwise we would delete our media0 storage.
+        # Steam does not restore file permissions when verifying files, so make sure we can boot
         if is_app && { ! is_app_baked || [ "${APP_OR_DEPOT_CHANGED}" != "false" ]; }; then
+            restore_permissions --full
             clear_baked_app_data "app or depot changed"
+        else
+            restore_permissions
         fi
 
         setup_container

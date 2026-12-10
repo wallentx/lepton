@@ -19,10 +19,11 @@ find . -mindepth 1 -depth ! -type l ! -path "./${ACL_FILE}" -printf '%P\0' |
     xargs -0 -r getfacl --physical --numeric -- |
     grep -v -e '^# owner: ' -e '^# group: ' > "${TMP_FILE}"
 
-popd > /dev/null
-
+# The ACL file goes into DIR, as its paths are relative to DIR.
 mkdir -p "$(dirname "${ACL_FILE}")"
 mv "${TMP_FILE}" "${ACL_FILE}"
 chmod 644 "${ACL_FILE}"
 
-echo "Saved the permissions of $(grep -c '^# file: ' "${ACL_FILE}") files in ${ACL_FILE}"
+echo "Saved the permissions of $(grep -c '^# file: ' "${ACL_FILE}") files in ${DIR}/${ACL_FILE}"
+
+popd > /dev/null

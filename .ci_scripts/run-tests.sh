@@ -14,6 +14,7 @@ tar -xpf "${OWD}"/rootfs.tar.zst
 mkdir -p sysbake
 tar --xattrs -xpf "${OWD}"/install/sysbake.tar.zst -C sysbake
 cp "${OWD}"/install/sysbake.xattrs .
+cp "${OWD}"/install/sysbake.acl "${OWD}"/install/rootfs-boot.acl .
 cp -ra "${OWD}"/tests .
 
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -151,6 +152,9 @@ case "$1" in
         ${OWD}/tests/test-bake.sh
         ;;
     14)
+        ${OWD}/tests/test-permissions.sh
+        ;;
+    15)
         ${OWD}/tests/test-repeated-start.sh
         ;;
 esac
