@@ -641,6 +641,27 @@ function log_moved_dirs()
 }
 
 MOVED_INACCESSIBLE=""
+# The Steam depot does not keep file permissions, so the CI saves them with
+# getfacl into these files (paths relative to the Lepton install directory).
+LEPTON_ACL_FILES=(compat_tool.acl images/rootfs.acl)
+
+function restore_permissions()
+{
+    if ! command -v setfacl >/dev/null; then
+        println "WARNING: setfacl not found, cannot restore the file permissions."
+        return 0
+    fi
+
+    local ACL_FILE
+    for ACL_FILE in "${LEPTON_ACL_FILES[@]}"; do
+        if [[ -f "${LEPTON_DIR}/../${ACL_FILE}" ]]; then
+            if ! (cd "${LEPTON_DIR}/.." && setfacl --restore="${ACL_FILE}"); then
+                println "WARNING: Failed to restore some file permissions from ${ACL_FILE}."
+            fi
+        fi
+    done
+}
+
 function ensure_permissions_ok()
 {
     local APP_ID="$(get_app_id)"

@@ -88,6 +88,7 @@ case "${COMMAND}" in
 
         create_prefix
 
+        restore_permissions
         #autobake
         setup_container
         start_early_debug_container
@@ -163,6 +164,7 @@ case "${COMMAND}" in
 
         ensure_permissions_ok
 
+        restore_permissions
         autobake
         #preload_app_resources
 
@@ -310,6 +312,7 @@ case "${COMMAND}" in
         }
 
         println "Starting bake process..."
+        restore_permissions
         setup_container
         start_container
 

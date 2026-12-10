@@ -1,4 +1,4 @@
 #!/bin/bash
 
 apt-get -qq update && \
-      apt-get install -y squashfs-tools-ng curl unzip zstd tar
+      apt-get install -y squashfs-tools-ng curl unzip zstd tar acl

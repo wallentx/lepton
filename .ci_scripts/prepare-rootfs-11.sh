@@ -10,4 +10,7 @@ cp -ra "${PROJECT_DIR}"/compat_tool/images/rootfs/* install-rootfs/images/rootfs
 cp -ra "${PROJECT_DIR}"/compat_tool/images/NOTICE.txt install-rootfs/images
 cp -ra "${PROJECT_DIR}"/image-11/version.txt install-rootfs/images
 
+# Steam does not restore file permissions, lepton restores them at startup.
+"${CI_DIR}"/save-permissions.sh install-rootfs images/rootfs.acl || exit 1
+
 tar --zstd -cf "${PROJECT_DIR}"/rootfs.tar.zst -C install-rootfs .
