@@ -758,10 +758,10 @@ function list_containers()
 {
     local NAME STATUS LEPTON_PID
     # '|' instead of tab: tabs count as whitespace for `read`, so empty fields would collapse and shift the columns
-    local FMT='{{.Names}}|{{.Status}}|{{index .Labels "IP"}}|{{index .Labels "adb_port"}}|{{index .Labels "gdb_port"}}|{{index .Labels "lldb_port"}}|{{index .Labels "lepton_pid"}}'
+    local FMT='{{.Names}}|{{.Status}}|{{.Label "IP"}}|{{.Label "IP6"}}|{{.Label "adb_port"}}|{{.Label "gdb_port"}}|{{.Label "lldb_port"}}|{{.Label "lepton_pid"}}'
 
     # Read the list on fd 3 so commands inside the loop (podman exec -i) can't consume it from stdin
-    while IFS='|' read -r -u 3 NAME STATUS IP ADB_PORT GDB_PORT LLDB_PORT LEPTON_PID; do
+    while IFS='|' read -r -u 3 NAME STATUS IP IP6 ADB_PORT GDB_PORT LLDB_PORT LEPTON_PID; do
         CONTEXT="${NAME//lepton-/}"
 
         # A container stuck in Created whose lepton process is gone will never start
@@ -786,6 +786,9 @@ function list_containers()
         fi
 
         IP_STR="(${IP}, "
+        if [[ -n "${IP6}" && "${IP6}" != "<no value>" ]]; then
+            IP_STR+="${IP6}, "
+        fi
         if [[ -n "${ADB_PORT}" ]]; then
             IP_STR+="adb on ${ADB_PORT}, "
         fi
