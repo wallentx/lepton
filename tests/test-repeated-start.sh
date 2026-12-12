@@ -16,10 +16,15 @@ function run_test() {
     test_log "PASS$i"
 
     (
+        ret=0
         LEPTON_ADB_PORT=$((5554 + i)) \
         LEPTON_GDB_PORT=$((1336 + i)) \
-        LEPTON_LLDB_PORT=$((2336 + i)) lepton start "${name}" ||
-            test_log "$name failed to start."
+        LEPTON_LLDB_PORT=$((2336 + i)) lepton start "${name}" || ret=$?
+        if (( ret != 0 )); then
+            test_log "$name failed to start (exit status $ret)."
+        fi
+        # Keep the exit status, so that run_test counts this as a failure
+        exit "$ret"
     ) &
     start_pid=$!
 
@@ -33,7 +38,10 @@ function run_test() {
 
     lepton stop "$name" || true
 
-    wait "${start_pid}" || true
+    # lepton start must succeed, also when it's stopped right after booting
+    if ! wait "${start_pid}"; then
+        return 1
+    fi
 
     return 0
 }

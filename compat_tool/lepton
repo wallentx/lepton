@@ -108,8 +108,13 @@ case "${COMMAND}" in
 
             # Make sure to kill any lingering children which may remain
             println "Killing descendant processes..."
+            # Our process group also contains the log_to_file logger behind our
+            # stdout/stderr: once it is gone, writing to them would kill us with
+            # SIGPIPE, turning a clean shutdown into a failure. Ignore SIGPIPE so
+            # the write just fails instead.
+            trap "" PIPE
             kill -TERM -- -$$
-            println "Done!"
+            println "Done!" 2>/dev/null || true
         }
         trap "kill_descendants" INT TERM ERR
 
@@ -190,6 +195,8 @@ case "${COMMAND}" in
         generate_zygote_launch_rc
 
         logcat_debug "pre-start-container"
+        # Set by kill_container when this container is stopped on request, see handle_exit
+        rm -f "${LEPTON_PREFIX:-/nonexistent}/stop_requested"
         start_container
 
         function teardown()
@@ -239,6 +246,7 @@ case "${COMMAND}" in
 
             kill_descendants
 
+            TEARDOWN_DONE=true
             trap "-" INT TERM ERR
         }
         function handle_signal()
@@ -247,10 +255,36 @@ case "${COMMAND}" in
             teardown
         }
 
+        # The container can be stopped (e.g. by `lepton stop`) at any point once it
+        # has booted, also while we are still setting it up below. Our podman
+        # commands then fail (podman_attach even exits right away), which must not
+        # make `lepton start` fail: it is a normal shutdown, just like when the
+        # container stops in wait_for_container. kill_container leaves a marker in
+        # our prefix for that. Any other failure, including the container crashing
+        # during startup, tears down the container and keeps a failing exit status.
+        function handle_exit()
+        {
+            local RET=$?
+            trap - EXIT
+            if (( RET != 0 )) && [[ "${TEARDOWN_DONE}" != true ]]; then
+                if [[ -n "${LEPTON_PREFIX:-}" && -e "${LEPTON_PREFIX}/stop_requested" ]]; then
+                    println "${LEPTON_CONTEXT} was stopped during startup, shutting down..."
+                    teardown
+                    exit 0
+                fi
+                println "Startup failed (exit status ${RET}), killing container..."
+                teardown
+            fi
+            exit "${RET}"
+        }
+
+        TEARDOWN_DONE=false
         app_start_time="$EPOCHSECONDS"
         trap "handle_signal SIGINT" INT
         trap "handle_signal SIGTERM" TERM
-        trap "handle_signal ERR" ERR
+        # Failures (set -e) end up in handle_exit, which tears down
+        trap "" ERR
+        trap handle_exit EXIT
         logcat_debug "post-start-container"
 
         if ! is_steamlaunch && ! is_app; then

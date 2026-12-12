@@ -649,6 +649,23 @@ function kill_container()
     local CONTEXT="${1:-${LEPTON_CONTEXT}}"
 
     local LEPTON_PID=$(podman inspect -f '{{ index .Config.Labels "lepton_pid" }}' "lepton-${CONTEXT}" 2>/dev/null || true)
+    local STATE PREFIX_DIR
+    STATE="$(podman inspect -f '{{ .State.Status }}|{{ index .Config.Labels "PREFIX" }}' "lepton-${CONTEXT}" 2>/dev/null || true)"
+    PREFIX_DIR="${STATE#*|}"
+    STATE="${STATE%%|*}"
+
+    # Tell the `lepton start` of this container that the stop was requested, so
+    # that a stop while it is still starting up is a clean shutdown, not a failure.
+    # Only while the container is still alive: stopping one that already died
+    # (e.g. cleaning up after it crashed during startup) must not turn that crash
+    # into a requested stop.
+    case "${STATE}" in
+        running|created|configured|initialized|paused)
+            if [[ -n "${PREFIX_DIR}" && -d "${PREFIX_DIR}" ]]; then
+                touch "${PREFIX_DIR}/stop_requested" 2>/dev/null || true
+            fi
+            ;;
+    esac
 
     STOP_OUTPUT="$(podman exec -i "lepton-${CONTEXT}" /system/bin/reboot -p 2>&1 || true)"
     STOP_OUTPUT+="$(podman stop -t 0 "lepton-${CONTEXT}" 2>&1 || true)"

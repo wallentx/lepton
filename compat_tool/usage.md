@@ -184,7 +184,7 @@ lepton list_containers
 ```
 $ lepton ps
 
-steamlaunch-APPID (INTERNAL_IP, adb on ADB_PORT, gdb on GDB_PORT, lldb on LLDB_PORT, packages: PACKAGE_NAME)
+steamlaunch-APPID (INTERNAL_IP, INTERNAL_IPV6, adb on ADB_PORT, gdb on GDB_PORT, lldb on LLDB_PORT, packages: PACKAGE_NAME)
 ```
 
 ## Generating a bootchart
