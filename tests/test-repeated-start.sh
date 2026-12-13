@@ -7,7 +7,7 @@ prepare_tests
 
 max_parallel=$(( $(nproc) / 4 ))
 (( max_parallel < 1 )) && max_parallel=1
-total=100
+total=500
 
 function run_test() {
     local i="$1"
