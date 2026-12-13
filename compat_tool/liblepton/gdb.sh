@@ -115,9 +115,24 @@ function kill_lldb_server()
 {
     local PREFIX="$(prefix "${1:-${LEPTON_CONTEXT}}")"
     LEPTON_PID="$(podman inspect -f '{{.State.Pid}}' "lepton-${LEPTON_CONTEXT}")"
-    # Need host root user since it was started as root
-    sudo nsenter -t "${LEPTON_PID}" -p -n -u -i -C -m \
-         /system/bin/killall lldb-server 2>/dev/null || true
+    # Need host root user since it was started as root.
+    # killall only sends the signal, and lldb-server first detaches from the app,
+    # so wait until it is gone (forcing it after 5s) before returning.
+    # sudo leaves the host's PATH, which has none of the Android tools.
+    sudo nsenter -t "${LEPTON_PID}" -p -n -u -i -C -m /system/bin/sh -c '
+        PATH=/system/bin
+        killall lldb-server 2>/dev/null || exit 0
+        i=0
+        while pidof lldb-server >/dev/null; do
+            i=$((i + 1))
+            if [ "${i}" -eq 50 ]; then
+                killall -9 lldb-server 2>/dev/null
+            elif [ "${i}" -gt 100 ]; then
+                break
+            fi
+            sleep 0.1
+        done
+    ' 2>/dev/null || true
 }
 
 
