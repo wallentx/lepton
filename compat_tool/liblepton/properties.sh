@@ -213,8 +213,22 @@ function setup_props()
     TIMEZONE_STR="${TIMEZONE_STR#/usr/share/zoneinfo/}"
     props_echo "persist.sys.timezone=${TIMEZONE_STR}"
 
-    if [[ -n "${LEPTON_ADB_PORT:-}" ]]; then
-        props_echo "service.adb.tcp.port=${LEPTON_ADB_PORT}"
+    # adb only over TLS, to paired hosts, on a fixed port (adbd), with wireless debugging
+    # pairing without Wi-Fi on a fixed port (Settings > Developer options > Wireless
+    # debugging), so that a stock host adb auto-connects after pairing once (see
+    # debugging.md). Only in devmode, like the mDNS publishing; otherwise adbd doesn't
+    # listen on the network at all (ro.lepton.adb_tls_port=0).
+    if steamos_devmode_enabled && [[ -n "${LEPTON_ADB_PORT:-}" ]] &&
+        [[ -n "${LEPTON_ADB_PAIRING_PORT:-}" ]]; then
+        props_echo "ro.lepton.adb_tls_port=${LEPTON_ADB_PORT}"
+        props_echo "ro.lepton.adb_pairing_port=${LEPTON_ADB_PAIRING_PORT}"
+        props_echo "ro.lepton.adb_guid=$(adb_guid "${CONTEXT}")"
+        # The keys of the paired hosts, in ${HOME}/.config/lepton/keys on the host (see
+        # setup_mounts), so that pairings survive clearing the baked data and a host paired
+        # with one context may connect to all of them.
+        props_echo "ro.lepton.adb_keys_dir=/lepton/config/keys"
+    else
+        props_echo "ro.lepton.adb_tls_port=0"
     fi
 
     println "${PROPERTIES}" >"${PROPS_FILE}"

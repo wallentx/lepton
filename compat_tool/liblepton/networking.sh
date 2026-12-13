@@ -113,7 +113,7 @@ function live_port_forwarding_offsets()
     for CONTEXT in $(list_live_contexts); do
         local OTHER_ADB_PORT="$(adb_port "${CONTEXT}")"
         if [[ -n "${OTHER_ADB_PORT}" ]]; then
-            println $((${OTHER_ADB_PORT} - 5555))
+            println $((${OTHER_ADB_PORT} - 6555))
         fi
     done | sort -n
 }
@@ -178,7 +178,7 @@ function podman_network_options()
     PODMAN_NETWORK_OPTIONS+=" --map-gw"
 
     if [[ "${LEPTON_NO_PORT_FORWARDING:-false}" != "false" ]]; then
-        PODMAN_NETWORK_OPTIONS+=" -t $(adb_port) -t $(lldb_port) -t $(gdb_port)"
+        PODMAN_NETWORK_OPTIONS+=" -t $(adb_port) -t $(adb_pairing_port) -t $(lldb_port) -t $(gdb_port)"
     else
         PODMAN_NETWORK_OPTIONS+=" -t auto"
         PODMAN_NETWORK_OPTIONS+=" -u auto"
@@ -201,7 +201,8 @@ function setup_podman_network()
         podman_cmdline "--network=none"
     else
         setup_podman_port_forwards
-        export LEPTON_ADB_PORT="${LEPTON_ADB_PORT:-$((5555 + $(lepton_port_offset)))}"
+        export LEPTON_ADB_PORT="${LEPTON_ADB_PORT:-$((6555 + $(lepton_port_offset)))}"
+        export LEPTON_ADB_PAIRING_PORT="${LEPTON_ADB_PAIRING_PORT:-$((7555 + $(lepton_port_offset)))}"
         export LEPTON_GDB_PORT="${LEPTON_GDB_PORT:-$((1337 + $(lepton_port_offset)))}"
         export LEPTON_LLDB_PORT="${LEPTON_LLDB_PORT:-$((2337 + $(lepton_port_offset)))}"
         podman_cmdline "$(podman_network_options)"

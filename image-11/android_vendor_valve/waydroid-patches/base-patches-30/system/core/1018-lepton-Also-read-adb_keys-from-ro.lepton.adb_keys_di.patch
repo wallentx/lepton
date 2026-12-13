@@ -1,0 +1,44 @@
+From bcf599dff7500241df0a22f758490b610b4d4b18 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Wed, 16 Dec 2026 11:17:21 +0000
+Subject: [PATCH] lepton: Also read adb_keys from ro.lepton.adb_keys_dir.
+
+---
+ adb/daemon/auth.cpp | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/adb/daemon/auth.cpp b/adb/daemon/auth.cpp
+index 1d6adcb..fb5e613 100644
+--- a/adb/daemon/auth.cpp
++++ b/adb/daemon/auth.cpp
+@@ -34,6 +34,7 @@
+ #include <adbd_auth.h>
+ #include <android-base/file.h>
+ #include <android-base/no_destructor.h>
++#include <android-base/properties.h>
+ #include <android-base/strings.h>
+ #include <crypto_utils/android_pubkey.h>
+ #include <openssl/obj_mac.h>
+@@ -121,6 +122,19 @@ static atransport* transport_from_callback_arg(void* id) {
+ }
+ 
+ static void IteratePublicKeys(std::function<bool(std::string_view public_key)> f) {
++    // lepton: AdbDebuggingManager keeps the keys of paired hosts in ro.lepton.adb_keys_dir,
++    // which is on the host and outlives the baked /data. Check those first.
++    std::string lepton_keys_dir = android::base::GetProperty("ro.lepton.adb_keys_dir", "");
++    std::string lepton_keys;
++    if (!lepton_keys_dir.empty() &&
++        android::base::ReadFileToString(lepton_keys_dir + "/adb_keys", &lepton_keys)) {
++        for (const auto& key : android::base::Split(lepton_keys, "\n")) {
++            if (!key.empty() && !f(key)) {
++                return;
++            }
++        }
++    }
++
+     adbd_auth_get_public_keys(
+             auth_ctx,
+             [](void* opaque, const char* public_key, size_t len) {
+-- 
+2.34.1
+

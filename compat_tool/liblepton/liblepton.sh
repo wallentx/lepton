@@ -216,6 +216,7 @@ function start_container()
             --label gdb_port=$(gdb_port) \
             --label lldb_port=$(lldb_port) \
             --label adb_port=$(adb_port) \
+            --label adb_pairing_port=$(adb_pairing_port) \
             --label STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-}" \
             --label PREFIX="${LEPTON_PREFIX:-}" \
             --label IP="$(podman_ip)" \
@@ -285,18 +286,48 @@ function start_container()
         logcat_container | tee -a "$(lepton_log_file)"
     ) &
 
-    if ! is_sysbake; then
+    # Publish adb on the network only in devmode: adb over TLS and its pairing server, named
+    # android-<machine id>-lepton-<context> without the host's name, which starts with the guid
+    # adbd hands out on pairing (the host only auto-connects to instances whose name starts with
+    # it). The avahi fallback names them the same.
+    if ! is_sysbake && steamos_devmode_enabled; then
+        local ADB_TLS_INSTANCE="$(adb_tls_instance_name "${CONTEXT}")"
+        local SERVICE
+        for SERVICE in "_adb-tls-connect._tcp $(adb_port)" "_adb-tls-pairing._tcp $(adb_pairing_port)"; do
+            local TYPE="${SERVICE% *}"
+            local PORT="${SERVICE#* }"
+            [[ -n "${PORT}" ]] || continue
+            (
+                uninherit_lepton_lock
+
+                if ! "${MDNS_PUBLISH_PATH}" --no-host-prefix "${ADB_TLS_INSTANCE}" "${TYPE}" "${PORT}" >/dev/null 2>/dev/null; then
+                    if command -v avahi-publish-service > /dev/null; then
+                        exec "avahi-publish-service" "${ADB_TLS_INSTANCE}" "${TYPE}" "${PORT}" >/dev/null 2>/dev/null
+                    fi
+                fi
+            ) &
+        done
+
+        # adbd increments service.adb.tls.pairings whenever a host pairs. An adb server only
+        # auto-connects to services it sees appear, and the newly paired one has seen
+        # _adb-tls-connect._tcp before it was paired, so have lepton-mdns-publish announce it
+        # again (SIGUSR1). Otherwise the host only connects once its adb server restarts.
         (
             uninherit_lepton_lock
 
-            if ! "${MDNS_PUBLISH_PATH}" "lepton-${CONTEXT}" _adb._tcp "$(adb_port)" device=Lepton model=Valve version=\"$(android_sdk_version)\" >/dev/null 2>/dev/null; then
-                if command -v avahi-publish-service > /dev/null; then
-                    echo "WARNING: Activating mdns via avahi-publish-service fallback."
-                    exec "avahi-publish-service" "lepton-${CONTEXT}" _adb._tcp "$(adb_port)" device=Lepton model=Valve version="$(android_sdk_version)" >/dev/null 2>/dev/null
+            LEPTON_CONTEXT="${CONTEXT}"
+            local PAIRINGS=1
+            while wait_for_prop service.adb.tls.pairings "${PAIRINGS}" >/dev/null 2>/dev/null; do
+                pkill -USR1 -f -- "--no-host-prefix ${ADB_TLS_INSTANCE} _adb-tls-connect._tcp" || true
+                # Pick up pairings that happened in the meantime.
+                local CURRENT="$(podman_attach_no_context_check --no-term getprop service.adb.tls.pairings </dev/null 2>/dev/null || true)"
+                CURRENT="${CURRENT//[^0-9]/}"
+                if [[ -n "${CURRENT}" ]] && (( CURRENT >= PAIRINGS )); then
+                    PAIRINGS="$(( CURRENT + 1 ))"
                 else
-                    echo "WARNING: Could not publish mdns service, with either lepton-mdns-publish or avahi-publish-service"
+                    PAIRINGS="$(( PAIRINGS + 1 ))"
                 fi
-            fi
+            done
         ) &
     fi
 }

@@ -1,6 +1,6 @@
 use clap::{value_parser, Arg, ArgAction, Command};
 use mdns_sd::{DaemonEvent, ServiceDaemon, ServiceInfo};
-use signal_hook::{consts::{SIGINT, SIGTERM}, iterator::Signals};
+use signal_hook::{consts::{SIGINT, SIGTERM, SIGUSR1}, iterator::Signals};
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::process::ExitCode;
@@ -59,11 +59,18 @@ fn main() -> ExitCode {
     let matches = Command::new("lepton-mdns-publish")
         .version("1.0")
         .about(
-            "Publishes a DNS-SD/mDNS service on each network interface until SIGINT/SIGTERM. On \
-             interface <intf>, the service instance is <host>-<name>-<intf> on the host \
-             Android-<host>-<name>-<intf>.local, with only that interface's addresses. <host> is \
-             the name systemd-resolved uses for this host on mDNS, so it never takes over the \
+            "Publishes a DNS-SD/mDNS service on every network interface until SIGINT/SIGTERM. \
+             SIGUSR1 withdraws the service and announces it again a second later, so clients see \
+             it appear again. The service instance is <host>-<name> on the host \
+             Android-<host>-<name>.local, and each interface announces its own addresses. <host> \
+             is the name systemd-resolved uses for this host on mDNS, so it never takes over the \
              host's own name.",
+        )
+        .arg(
+            Arg::new("no-host-prefix")
+                .long("no-host-prefix")
+                .help("Name the instance <name>, without the host's name in front")
+                .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("name")
@@ -89,6 +96,7 @@ fn main() -> ExitCode {
         .get_matches();
 
     let name = matches.get_one::<String>("name").unwrap();
+    let no_host_prefix = matches.get_flag("no-host-prefix");
     let service_type = format!("{}.local.", matches.get_one::<String>("type").unwrap());
     let port = *matches.get_one::<u16>("port").unwrap();
     let txt_record: HashMap<String, String> = match matches
@@ -104,16 +112,22 @@ fn main() -> ExitCode {
         }
     };
 
-    let mut signals = match Signals::new([SIGINT, SIGTERM]) {
+    let mut signals = match Signals::new([SIGINT, SIGTERM, SIGUSR1]) {
         Ok(signals) => signals,
         Err(e) => {
             eprintln!("Failed to register signal handlers: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let Some(host) = host_name() else {
-        eprintln!("Failed to get the host's name");
-        return ExitCode::FAILURE;
+    // The instance names start with this (e.g. "<host>-" or nothing).
+    let prefix = if no_host_prefix {
+        String::new()
+    } else {
+        let Some(host) = host_name() else {
+            eprintln!("Failed to get the host's name");
+            return ExitCode::FAILURE;
+        };
+        format!("{host}-")
     };
     let daemon = match ServiceDaemon::new() {
         Ok(daemon) => daemon,
@@ -128,17 +142,34 @@ fn main() -> ExitCode {
     // Services to register again after saying goodbye for them, and when.
     let mut pending: Vec<(Instant, ServiceInfo)> = Vec::new();
 
-    // The service is published separately on each interface, with only that interface's
-    // addresses and its own host name. adb merges the addresses of all services with the same host
-    // name, connects to one of them at random and never moves a connection to another address.
-    // With one service per interface, the user picks the path, and losing one (e.g. unplugging
-    // USB) only drops the connections that used it.
+    // One service with the addresses of all interfaces, under the key "" (none without any
+    // address). mdns-sd announces only an interface's own addresses on it, so clients see the
+    // address on their network. A client on several of this host's networks gets all of them, and
+    // adb then connects to one of them at random and never moves a connection to another address.
     let mut services: HashMap<String, (Vec<IpAddr>, ServiceInfo)> = HashMap::new();
     let mut announced = Instant::now();
-    while signals.pending().next().is_none() {
-        // Withdraw the services of interfaces that went away or whose addresses changed, and
-        // publish them on new interfaces and with the new addresses.
-        let current = interfaces();
+    loop {
+        // SIGUSR1: announce the services again (see below). Anything else: stop.
+        let mut reannounce = false;
+        let mut stop = false;
+        for signal in signals.pending() {
+            match signal {
+                SIGUSR1 => reannounce = true,
+                _ => stop = true,
+            }
+        }
+        if stop {
+            break;
+        }
+
+        // Withdraw the service when the addresses changed, and publish it again with the new
+        // ones.
+        let mut addresses: Vec<IpAddr> = interfaces().into_values().flatten().collect();
+        addresses.sort();
+        let mut current: HashMap<String, Vec<IpAddr>> = HashMap::new();
+        if !addresses.is_empty() {
+            current.insert(String::new(), addresses);
+        }
         services.retain(|intf, (addresses, info)| {
             let unchanged = current.get(intf) == Some(addresses);
             if !unchanged {
@@ -150,7 +181,7 @@ fn main() -> ExitCode {
             if services.contains_key(&intf) {
                 continue;
             }
-            let instance = label(format!("{host}-{name}-{intf}"));
+            let instance = label(format!("{prefix}{name}"));
             let host_name = format!("{}.local.", label(format!("Android-{instance}")));
             match ServiceInfo::new(
                 &service_type,
@@ -181,6 +212,16 @@ fn main() -> ExitCode {
                     if addresses.contains(&ip) && daemon.unregister(info.get_fullname()).is_ok() {
                         pending.push((Instant::now() + Duration::from_secs(1), info.clone()));
                     }
+                }
+            }
+        }
+        // The same on SIGUSR1 for all services, e.g. after a host paired with adbd: adb only
+        // auto-connects to services it sees appear, and it had already seen these before it was
+        // paired.
+        if reannounce {
+            for (_, info) in services.values() {
+                if daemon.unregister(info.get_fullname()).is_ok() {
+                    pending.push((Instant::now() + Duration::from_secs(1), info.clone()));
                 }
             }
         }

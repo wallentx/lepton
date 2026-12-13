@@ -1,0 +1,27 @@
+From b2901a8ca7a103a3a4921e9f597a1a7a943e4b93 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Wed, 16 Dec 2026 10:54:16 +0000
+Subject: [PATCH] Revert "lineage: Disable adb secure"
+
+---
+ config/common.mk | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/config/common.mk b/config/common.mk
+index 6bd565b..d34413b 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -21,8 +21,8 @@ ifdef WITH_ADB_INSECURE
+ # Forcebly disable ADB authentication
+ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.adb.secure=0
+ else
+-# Disable ADB authentication
+-PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.adb.secure=0
++# Enable ADB authentication
++PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.adb.secure=1
+ endif
+ 
+ # Disable extra StrictMode features on all non-engineering builds
+-- 
+2.34.1
+

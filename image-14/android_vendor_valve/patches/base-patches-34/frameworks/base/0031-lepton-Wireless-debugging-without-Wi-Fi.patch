@@ -1,0 +1,139 @@
+From 01113f389f2ef13ab834d20e57a8c6861cf0fef8 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Tue, 15 Dec 2026 16:14:42 +0000
+Subject: [PATCH 31/32] lepton: Wireless debugging without Wi-Fi.
+
+---
+ .../server/adb/AdbDebuggingManager.java       | 54 +++++++++++++++++--
+ ...android_server_adb_AdbDebuggingManager.cpp |  6 ++-
+ 2 files changed, 54 insertions(+), 6 deletions(-)
+
+diff --git a/services/core/java/com/android/server/adb/AdbDebuggingManager.java b/services/core/java/com/android/server/adb/AdbDebuggingManager.java
+index 34c3d7e..166a13e 100644
+--- a/services/core/java/com/android/server/adb/AdbDebuggingManager.java
++++ b/services/core/java/com/android/server/adb/AdbDebuggingManager.java
+@@ -159,6 +159,26 @@ public class AdbDebuggingManager {
+             "persist.adb.tls_server.enable";
+     private static final String WIFI_PERSISTENT_GUID =
+             "persist.adb.wifi.guid";
++
++    // lepton: Lepton runs Android in a container without a Wi-Fi network of its own. adbd
++    // serves adb over TLS on a fixed port and the host publishes it and the pairing service
++    // via mDNS, so here wireless debugging doesn't depend on Wi-Fi, the pairing server runs on
++    // the fixed ro.lepton.adb_pairing_port, and hosts get ro.lepton.adb_guid on pairing.
++    private static final String LEPTON_PAIRING_PORT_PROPERTY = "ro.lepton.adb_pairing_port";
++    private static final String LEPTON_GUID_PROPERTY = "ro.lepton.adb_guid";
++    private static final String LEPTON_PAIRINGS_PROPERTY = "service.adb.tls.pairings";
++
++    private static boolean isLeptonAdbWifi() {
++        return SystemProperties.getInt(LEPTON_PAIRING_PORT_PROPERTY, 0) > 0;
++    }
++
++    // lepton: Let the host know about a new pairing, so that it announces _adb-tls-connect._tcp
++    // again: the newly paired adb server only auto-connects to services it sees appear.
++    private static void bumpLeptonPairings() {
++        SystemProperties.set(LEPTON_PAIRINGS_PROPERTY, Integer.toString(
++                SystemProperties.getInt(LEPTON_PAIRINGS_PROPERTY, 0) + 1));
++    }
++
+     private static final int PAIRING_CODE_LENGTH = 6;
+     /**
+      * The maximum time to wait for the adbd service to change state when toggling.
+@@ -235,7 +255,9 @@ public class AdbDebuggingManager {
+         PairingThread(String pairingCode, String serviceName) {
+             super(TAG);
+             mPairingCode = pairingCode;
+-            mGuid = SystemProperties.get(WIFI_PERSISTENT_GUID);
++            mGuid = isLeptonAdbWifi()
++                    ? SystemProperties.get(LEPTON_GUID_PROPERTY)
++                    : SystemProperties.get(WIFI_PERSISTENT_GUID);
+             mServiceName = serviceName;
+             if (serviceName == null || serviceName.isEmpty()) {
+                 mServiceName = mGuid;
+@@ -251,7 +273,10 @@ public class AdbDebuggingManager {
+             serviceInfo.setServiceName(mServiceName);
+             serviceInfo.setServiceType(mServiceType);
+             serviceInfo.setPort(mPort);
+-            mNsdManager.registerService(serviceInfo, NsdManager.PROTOCOL_DNS_SD, this);
++            if (!isLeptonAdbWifi()) {
++                // lepton: The host publishes the pairing service.
++                mNsdManager.registerService(serviceInfo, NsdManager.PROTOCOL_DNS_SD, this);
++            }
+ 
+             // Send pairing port to UI
+             Message msg = mHandler.obtainMessage(
+@@ -268,7 +293,9 @@ public class AdbDebuggingManager {
+                 }
+             }
+ 
+-            mNsdManager.unregisterService(this);
++            if (!isLeptonAdbWifi()) {
++                mNsdManager.unregisterService(this);
++            }
+ 
+             Bundle bundle = new Bundle();
+             bundle.putString("publicKey", paired ? mPublicKey : null);
+@@ -1069,6 +1096,18 @@ public class AdbDebuggingManager {
+                         break;
+                     }
+ 
++                    if (isLeptonAdbWifi()) {
++                        // lepton: There is no Wi-Fi network to check, trust or watch.
++                        SystemProperties.set(WIFI_PERSISTENT_CONFIG_PROPERTY, "1");
++                        mConnectionPortPoller =
++                                new AdbDebuggingManager.AdbConnectionPortPoller(mPortListener);
++                        mConnectionPortPoller.start();
++
++                        startAdbDebuggingThread();
++                        mAdbWifiEnabled = true;
++                        break;
++                    }
++
+                     AdbConnectionInfo currentInfo = getCurrentWifiApInfo();
+                     if (currentInfo == null) {
+                         Settings.Global.putInt(mContentResolver,
+@@ -1109,7 +1148,9 @@ public class AdbDebuggingManager {
+                     }
+                     mAdbWifiEnabled = false;
+                     setAdbConnectionInfo(null);
+-                    mContext.unregisterReceiver(mBroadcastReceiver);
++                    if (!isLeptonAdbWifi()) {
++                        mContext.unregisterReceiver(mBroadcastReceiver);
++                    }
+ 
+                     if (mThread != null) {
+                         mThread.sendResponse(MSG_DISABLE_ADBDWIFI);
+@@ -1456,6 +1497,11 @@ public class AdbDebuggingManager {
+                 // Add the key into the keystore
+                 mAdbKeyStore.setLastConnectionTime(publicKey, mTicker.currentTimeMillis());
+                 sendPersistKeyStoreMessage();
++                if (isLeptonAdbWifi()) {
++                    // After the message above has written the key to adb_keys, so that adbd
++                    // accepts the host when it connects.
++                    post(AdbDebuggingManager::bumpLeptonPairings);
++                }
+                 scheduleJobToUpdateAdbKeyStore();
+             }
+         }
+diff --git a/services/core/jni/com_android_server_adb_AdbDebuggingManager.cpp b/services/core/jni/com_android_server_adb_AdbDebuggingManager.cpp
+index 9c834aa..9087c9e 100644
+--- a/services/core/jni/com_android_server_adb_AdbDebuggingManager.cpp
++++ b/services/core/jni/com_android_server_adb_AdbDebuggingManager.cpp
+@@ -106,10 +106,12 @@ static jint native_pairing_start(JNIEnv* env, jobject thiz, jstring guid, jstrin
+ 
+     JStringUTFWrapper passwordWrapper(env, &password);
+ 
+-    // Create the pairing server
++    // Create the pairing server. lepton: on the fixed port the host publishes, if there is one.
++    uint16_t pairing_port = static_cast<uint16_t>(
++            android::base::GetIntProperty("ro.lepton.adb_pairing_port", 0, 0, 65535));
+     sServer = PairingServerPtr(
+             pairing_server_new_no_cert(reinterpret_cast<const uint8_t*>(passwordWrapper.data()),
+-                                       passwordWrapper.size(), &system_info, 0));
++                                       passwordWrapper.size(), &system_info, pairing_port));
+ 
+     sWaiter.reset(new PairingResultWaiter);
+     uint16_t port = pairing_server_start(sServer.get(), sWaiter->ResultCallback, sWaiter.get());
+-- 
+2.34.1
+
