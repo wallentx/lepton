@@ -214,10 +214,10 @@ fetch "${SYSBAKE_JOB_ID}" sysbake install
 
 echo "Copying the tarballs to ${DEVICE}:/home/steamos ..."
 REMOTE_ROOTFS="/home/steamos/rootfs-${ANDROID_VERSION}.tar"
-rsync -P --inplace -e "${SSH[*]}" "${CACHE_DIR}/compat_tool.tar" "${DEVICE}:/home/steamos/compat_tool.tar"
-rsync -P --inplace -e "${SSH[*]}" "${CACHE_DIR}/rootfs.tar" "${DEVICE}:${REMOTE_ROOTFS}"
+rsync -P -e "${SSH[*]}" "${CACHE_DIR}/compat_tool.tar" "${DEVICE}:/home/steamos/compat_tool.tar"
+rsync -P -e "${SSH[*]}" "${CACHE_DIR}/rootfs.tar" "${DEVICE}:${REMOTE_ROOTFS}"
 REMOTE_SYSBAKE="/home/steamos/sysbake-${ANDROID_VERSION}.tar"
-rsync -P --inplace -e "${SSH[*]}" "${CACHE_DIR}/sysbake.tar" "${DEVICE}:${REMOTE_SYSBAKE}"
+rsync -P -e "${SSH[*]}" "${CACHE_DIR}/sysbake.tar" "${DEVICE}:${REMOTE_SYSBAKE}"
 
 echo "Emptying ${TARGET_DIR} and extracting them into it ..."
 "${SSH[@]}" "${DEVICE}" "set -e
