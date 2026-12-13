@@ -156,7 +156,20 @@ if [ "$?" = "0" ] && [ "$1" = "package" ] && { [ "$2" = "install" ] || [ "$2" = 
     fi
 
     # Move everything to our overlay.
-    mv "${APP_PATH}"/* /data/steam_app/
+    # /data/steam_app is a different mount, so mv copies. In the container of an
+    # app (lepton.app_id is only set there), its base.apk is the .apk the app was
+    # just installed from: the baked app data, including the upper layer of
+    # /data/steam_app, is cleared before installing it. So drop the package
+    # manager's identical copy (usually just a symlink to it, see the lepton patch
+    # "Link the app's .apk into the install session instead of copying it" in
+    # frameworks/base) instead of copying the whole .apk again. In a development
+    # container, it can be the base.apk of an app installed earlier.
+    if [[ -f /data/steam_app/base.apk ]] && [[ "${APP_ID}" == "${LEPTON_APP_ID}" ]]; then
+        rm -f "${APP_PATH}/base.apk"
+    fi
+    if [[ -n "$(ls -A "${APP_PATH}")" ]]; then
+        mv "${APP_PATH}"/* /data/steam_app/
+    fi
 
     # Now that we know the pm path after installing the package, we can mount
     # our dir where we expect it.

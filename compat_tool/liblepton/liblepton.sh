@@ -542,7 +542,17 @@ function install_app()
             fi
         fi
         local INSTALL_RET=0
-        if is_steamlaunch; then
+        # Only the .apk of the container's own app is mounted at
+        # /data/steam_app/base.apk (see setup_mounts), not the ones installed into
+        # a development container (`lepton install_app`, auto_install_apps). So
+        # check that this container has an app, and that this is its .apk (APK_PATH
+        # was resolved with realpath above, so compare it to the resolved path).
+        if is_app && [[ "${APK_PATH}" == "$(realpath "$(get_apk_path)")" ]]; then
+            # Installed from there, the package manager links the .apk instead of
+            # copying it (lepton patch "Link the app's .apk into the install session
+            # instead of copying it" in frameworks/base).
+            podman_attach --no-term timeout "${INSTALL_TIMEOUT}" pm install -g /data/steam_app/base.apk || INSTALL_RET=$?
+        elif is_steamlaunch; then
             # If it's a steamlaunch we can use a shortcut:
             # Since we mount the apk folder into the container,
             # there is no streaming needed.

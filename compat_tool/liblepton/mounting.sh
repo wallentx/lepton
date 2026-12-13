@@ -49,7 +49,7 @@ function setup_mounts()
         BASE_APK=base.apk
         APP_APK_DIR="$(dirname "$(get_apk_path)")"
         if [[ -n "${APP_APK_DIR}" ]]; then
-            # Annoyingly, we need to rename our `.apk` to `base.apk`, since Appdome expects that.
+            # Annoyingly, our `.apk` needs to be called `base.apk`, since Appdome expects that.
             # Android always does this, but Android is also totally okay with loading a random
             # `.apk` name.
             mapfile -t APKS < <(compgen -G "${APP_APK_DIR}/*.apk" || true)
@@ -183,6 +183,12 @@ function setup_mounts()
         mkdir -p "${APP_WORKDIR}"
         mkdir -p "${APP_OVERLAY_UPPERDIR}"
         podman_cmdline -v "${APP_APK_DIR}:/${APP_MOUNT_TARGET#/}:O,upperdir=${APP_OVERLAY_UPPERDIR},workdir=${APP_WORKDIR}"
+
+        # Mount our `.apk` as `base.apk` (see above). Renaming it in the overlay
+        # would copy the whole file into the upper dir.
+        if is_app && [[ "${BASE_APK}" != "base.apk" ]]; then
+            podman_mount_entry "${APP_APK_DIR}/${BASE_APK}" "/${APP_MOUNT_TARGET#/}/base.apk" ro
+        fi
     fi
 
     if [[ -n "${LEPTON_MOUNT_OBB_DIR:-}" ]]; then
@@ -268,9 +274,13 @@ function generate_app_launch_rc()
         APP_MOUNT_TARGET="$(get_app_mount_dir)"
     fi
 
+    # Our `.apk` is mounted as `base.apk` (see setup_mounts). Hide the other `.apk`s
+    # (including the original one) in the overlay, since they end up in the app's
+    # install dir, where the package manager would take them for further base APKs
+    # of the app on the next boot and fail to parse it. (This only creates whiteouts
+    # in the upper dir, which are part of the bake.)
     if ! is_app_baked && [[ "${BASE_APK}" != "base.apk" ]]; then
         println "on early-init" >>"${APP_LAUNCH_RC}"
-        println "    exec -- /system/bin/sh -c \"mv \"/${APP_MOUNT_TARGET#/}/${BASE_APK}\" \"/${APP_MOUNT_TARGET#/}/base.apk\"\"" >>"${APP_LAUNCH_RC}"
         println "    exec -- /system/bin/sh -c \"find \"/${APP_MOUNT_TARGET#/}\" -name '*.apk' -a ! -name 'base.apk' -type f -exec rm -f {} +\"" >>"${APP_LAUNCH_RC}"
     fi
 
