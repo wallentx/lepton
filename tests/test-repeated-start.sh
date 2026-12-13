@@ -7,7 +7,11 @@ prepare_tests
 
 max_parallel=$(( $(nproc) / 4 ))
 (( max_parallel < 1 )) && max_parallel=1
-total=500
+# Start new instances for this long, then wait for the running ones
+duration=$((20 * 60))
+# But at most this many. Each instance gets its own context, and CI prepares a
+# cgroup for each of them up front (see .ci_scripts/run-tests.sh).
+total=1000
 
 function run_test() {
     local i="$1"
@@ -55,7 +59,8 @@ export LEPTON_PS_PACKAGES=false
 failed=0
 running=0
 
-for ((i=1; i<=total; i++)); do
+i=0
+while (( SECONDS < duration && i < total )); do
     # Wait until *any* running test finishes, not a specific slot,
     # so one slow test doesn't block the whole pool.
     if (( running >= max_parallel )); then
@@ -63,8 +68,10 @@ for ((i=1; i<=total; i++)); do
             failed=$((failed + 1))
         fi
         running=$((running - 1))
+        continue
     fi
 
+    i=$((i + 1))
     run_test "$i" &
     running=$((running + 1))
 done
@@ -78,7 +85,7 @@ while (( running > 0 )); do
 done
 
 if (( failed > 0 )); then
-    test_log "test repeated start test failed $failed times."
+    test_log "test repeated start test failed $failed of $i times."
     test_failure
 fi
 
