@@ -123,6 +123,8 @@ function setup_props()
     # Set logcat to use a specific buffer size (useful when debugging)
     props_echo "ro.logd.size=${LEPTON_LOGCAT_BUFFER_SIZE:-256K}"
     props_echo "ro.logd.filter=disable"
+    # Don't log the kernel dmesg in logcat (we don't mount it anyways in a normal launch)
+    props_echo "ro.logd.kernel=false"
 
     # Perhaps someday enable iorapd for I/O prefetching on apps
     # NOTE: In my testing, iorapd is so slow to start, we have to wait an extra 400ms
