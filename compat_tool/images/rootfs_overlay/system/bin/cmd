@@ -65,6 +65,11 @@ if [ "$1" = "package" ] && { [ "$2" = "install" ] || [ "$2" = "install-commit" ]
         sleep 0.1
     done
 
+    # Remember the installed packages and their paths, to tell afterwards which one
+    # this installs: the one that is new or has a new path, since every (re)install
+    # goes into a new directory.
+    PACKAGES_BEFORE="$(cmd_real package list packages -3 -f 2>/dev/null)"
+
     # adb install foo.apk actually parses the output of this command, so we have to be careful
     # to not let failing invocations show up in the output, otherwise it thinks it failed.
     # Note that the `-w` here means wait until the service is ready.  We're really just trying everything here.
@@ -81,26 +86,26 @@ fi
 
 
 if [ "$?" = "0" ] && [ "$1" = "package" ] && { [ "$2" = "install" ] || [ "$2" = "install-commit" ] || [ "$2" = "install-existing" ]; }; then
-    local APP_ID="$(getprop lepton.active_app_id)"
+    # The package this installed (see PACKAGES_BEFORE).
+    local APP_ID=""
+    for PACKAGE_LINE in $(cmd_real package list packages -3 -f); do
+        if ! printf '%s\n' "${PACKAGES_BEFORE}" | grep -qxF -- "${PACKAGE_LINE}"; then
+            # package:<path>=<package name>, and the path can contain '='
+            APP_ID="${PACKAGE_LINE##*=}"
+        fi
+    done
 
-    # When installing via adb, the property might not have been set.
-    if [[ -z "${APP_ID}" ]]; then
-        # Find the last installed package (i.e. the one that was just installed)
-        APP_ID="$(\
-            for pkg in $(cmd_real package list packages -3 -U | sed 's/package://'); do
-                t=$(dumpsys package "$pkg" | grep firstInstallTime | cut -d= -f2)
-                echo "$t $pkg"
-            done | sort -r | \
-                head -n 1 | \
-                awk '{print $3}'
-        )"
-        setprop lepton.active_app_id "${APP_ID}"
+    # In the container of an app (lepton.app_id is only set there), the steps below
+    # are only for that app, and run once when it gets installed. For any other
+    # package (e.g. RenderDoc, installed by vulkan_layer_setup.sh), or if nothing
+    # new was installed, only restore the vulkan layers, which were unmounted for
+    # the installation.
+    local LEPTON_APP_ID="$(getprop lepton.app_id)"
+    if [[ -z "${APP_ID}" ]] || { [[ -n "${LEPTON_APP_ID}" ]] && [[ "${APP_ID}" != "${LEPTON_APP_ID}" ]]; }; then
+        mount_vulkan_layers
+        exit 0
     fi
-
-    if [[ -z "${APP_ID}" ]]; then
-        >&2 echo "Lepton post installation failed due to APP_ID being unset."
-        exit 1
-    fi
+    setprop lepton.active_app_id "${APP_ID}"
 
     # Certain android permissions are marked with a protection level of "dangerous" in
     # `frameworks/base/core/res/AndroidManifest.xml`, which means that installation does
