@@ -1,0 +1,41 @@
+From a85d1c3f3b38e3467f23284f36f036e46acf855a Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 16:26:02 +0200
+Subject: [PATCH] lepton: Publish the state of the primary storage as a
+ property
+
+Set lepton.primary_storage_state to the Environment state of user 0's
+primary storage (e.g. "mounted") whenever it is broadcast. The broadcast
+happens after the Storage Service processed the state change, so once the
+property says "mounted" apps see the storage as mounted.
+
+Lepton's app launch waits for this property (waitforprop) before starting
+the app, instead of searching logcat, which first has to go through the
+whole log buffer, including the host's kernel log.
+---
+ .../java/com/android/server/StorageManagerService.java   | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/services/core/java/com/android/server/StorageManagerService.java b/services/core/java/com/android/server/StorageManagerService.java
+index e7fae24..879ccd2 100644
+--- a/services/core/java/com/android/server/StorageManagerService.java
++++ b/services/core/java/com/android/server/StorageManagerService.java
+@@ -771,6 +771,15 @@ class StorageManagerService extends IStorageManager.Stub
+                     Slog.d(TAG, "Volume " + userVol.getId() + " broadcasting " + envState + " to "
+                             + userVol.getOwner());
+ 
++                    // Lepton: publish the state of the primary storage, so that the app
++                    // launch can wait for it with a property wait instead of watching
++                    // logcat. This runs after the Storage Service (MediaProvider) has
++                    // processed the state change, right before the broadcast.
++                    if (userVol.isPrimary()
++                            && userVol.getOwner().getIdentifier() == UserHandle.USER_SYSTEM) {
++                        SystemProperties.set("lepton.primary_storage_state", envState);
++                    }
++
+                     final String action = VolumeInfo.getBroadcastForEnvironment(envState);
+                     if (action != null) {
+                         final Intent intent = new Intent(action,
+-- 
+2.43.0
+
