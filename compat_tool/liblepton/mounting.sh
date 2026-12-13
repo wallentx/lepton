@@ -189,6 +189,17 @@ function setup_mounts()
         if is_app && [[ "${BASE_APK}" != "base.apk" ]]; then
             podman_mount_entry "${APP_APK_DIR}/${BASE_APK}" "/${APP_MOUNT_TARGET#/}/base.apk" ro
         fi
+
+        # The install dir of a baked app is known up front, so mount the enabled vulkan
+        # layers into its libdir right away. (Unbaked apps get them mounted by the
+        # post-install steps of `cmd package install`.) Mounted from the launch script
+        # instead, the app only saw the empty files underneath on Android 14.
+        if is_app_baked; then
+            local LAYER_PATH
+            for LAYER_PATH in "${ENABLED_VULKAN_LAYER_PATHS[@]}"; do
+                podman_mount_entry "${LAYER_PATH}" "/${APP_MOUNT_TARGET#/}/lib/arm64/$(lepton_basename "${LAYER_PATH}")" ro
+            done
+        fi
     fi
 
     if [[ -n "${LEPTON_MOUNT_OBB_DIR:-}" ]]; then
@@ -323,20 +334,6 @@ function generate_app_launch_rc()
             # mounted after boot_completed, so wait for it in the background while
             # preparing everything else.
             println "/system/bin/waitforprop -t 10 lepton.primary_storage_state mounted &"
-
-            # Mount the enabled vulkan layers into the app's libdir, like
-            # `cmd lepton mount_vulkan_layers` does, but without asking pm for
-            # the path of every installed package. (Unbaked apps get them mounted
-            # by the post-install steps of `cmd package install`.)
-            if [[ -n "${APP_DIR}" ]]; then
-                local LIBPATH LAYER_BASENAME
-                for LIBPATH in "${ENABLED_VULKAN_LAYER_PATHS[@]}"; do
-                    LAYER_BASENAME="$(lepton_basename "${LIBPATH}")"
-                    println "mkdir -p \"${APP_DIR}/lib/arm64\""
-                    println "touch \"${APP_DIR}/lib/arm64/${LAYER_BASENAME}\""
-                    println "PARENT_UID=0 PARENT_GID=0 /system/bin/mount -o rbind \"/vendor/enabled_vulkan_layers/${LAYER_BASENAME}\" \"${APP_DIR}/lib/arm64/${LAYER_BASENAME}\""
-                done
-            fi
 
             # Make sure the obb symlink is in order.
             println "/vendor/bin/fix_obb_symlink.sh \"${APP_ID}\" \"${APP_DIR}\" &"
