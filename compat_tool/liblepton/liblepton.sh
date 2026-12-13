@@ -260,40 +260,8 @@ function start_container()
     ) &
     WAIT_BOOT_PID="$!"
 
-    (
-        while [[ -z "$(podman_attach pidof logd)" ]]; do
-            sleep 1
-        done
-        # Check if CryptKeeper failed to start (bug!)
-        logcat_container "${CONTEXT}" | grep --line-buffered "Killing.*CryptKeeper.*start timeout" |
-            while IFS= read -r line; do
-                podman_attach am start -n com.android.settings/.CryptKeeper
-            done
-    ) &
-    START_WORKAROUND_PID="$!"
-
-    (
-        while [[ -z "$(podman_attach pidof logd)" ]]; do
-            sleep 1
-        done
-        # Check if a service failed to start (bug!)
-        logcat_container "${CONTEXT}" | grep --line-buffered "Forcing bringing down service" |
-            while IFS= read -r line; do
-                FAILED_SERVICE="$(printf '%s\n' "$line" |
-                    grep -o 'ServiceRecord{[^}]*}' |
-                    awk '{print $3}' |
-                    sed 's/}//')"
-
-                [[ -n "$FAILED_SERVICE" ]] &&
-                    podman_attach am start -n "${FAILED_SERVICE}"
-            done
-    ) &
-    START_WORKAROUND2_PID="$!"
-
     local BOOT_RET=0
     wait "${WAIT_BOOT_PID}" 2>/dev/null >/dev/null || BOOT_RET=$?
-    kill "${START_WORKAROUND_PID}" 2>/dev/null || true
-    kill "${START_WORKAROUND2_PID}" 2>/dev/null || true
 
     # Above 128, `wait` was interrupted by a signal (e.g. CTRL+C) and the trap
     # handler already ran: stop here, like set -e would for a plain `wait`.

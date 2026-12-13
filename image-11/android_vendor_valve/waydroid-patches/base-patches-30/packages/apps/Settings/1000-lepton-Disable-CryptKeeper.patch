@@ -1,0 +1,37 @@
+From 2435c38676c09ccff88a329a649885eff7f92262 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 16:33:48 +0200
+Subject: [PATCH] lepton: Disable CryptKeeper
+
+CryptKeeper is the home activity used to unlock full disk encryption,
+which Lepton doesn't have. When it finds the device isn't encrypted it
+disables itself, but the sysbake container is stopped before the package
+manager writes that to package-restrictions.xml. So every fresh container
+started CryptKeeper's own process just to resolve the home activity,
+before falling back to FallbackHome.
+
+Disable the component in the manifest instead.
+---
+ AndroidManifest.xml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 542305c..5244b30 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -2281,7 +2281,12 @@
+                        android:value="com.android.settings.accounts.ChooseAccountFragment" />
+         </activity>
+ 
++        <!-- Lepton: no full disk encryption, so never needed. Disabled here, as the
++             component disabling itself on first boot isn't persisted in the sysbake,
++             which made every fresh container start an extra :CryptKeeper process to
++             resolve the home activity. -->
+         <activity android:name=".CryptKeeper"
++                  android:enabled="false"
+                   androidprv:systemUserOnly="true"
+                   android:immersive="true"
+                   android:launchMode="singleTop"
+-- 
+2.43.0
+
