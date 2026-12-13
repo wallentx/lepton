@@ -131,9 +131,6 @@ if [ "$?" = "0" ] && [ "$1" = "package" ] && { [ "$2" = "install" ] || [ "$2" = 
     done
 
     cmd_real package compile -m speed-profile ${APP_ID}  | grep -v Success;
-    if [[ "$(android_sdk_version)" == "30" ]]; then
-        cmd_real package compile --compile-layouts ${APP_ID} | grep -v Success;
-    fi
     rm -rf /data/media/0/Android/obb/${APP_ID};
     mkdir -p /data/media/0/Android/obb
 
