@@ -1,0 +1,97 @@
+From 496e2f67a1fd3f3043e11114ec55a28c586753aa Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 18:35:09 +0000
+Subject: [PATCH] lepton: Wait for installd before calling it.
+
+The Installer connects to installd when system_server starts, and if
+installd isn't there yet, retries every second in the background. Until
+then, every call fails with a NullPointerException.
+
+On Lepton, installd starts late: init only starts it with the main class
+for the "nonencrypted" trigger, which Waydroid's fake mount_all queues
+behind zygote-start, and system_server comes up quickly. When system_server
+wins that race, preparing user 0's storage at boot fails, the package
+manager destroys it and, failing again, tries to reboot into recovery to
+wipe it, which throws and takes down system_server with the whole boot.
+
+Wait for the connection before calling installd, for up to 10 seconds, like
+Android 14's Installer does.
+---
+ .../java/com/android/server/pm/Installer.java | 22 +++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/services/core/java/com/android/server/pm/Installer.java b/services/core/java/com/android/server/pm/Installer.java
+index 5ac86ca..152ab5a 100644
+--- a/services/core/java/com/android/server/pm/Installer.java
++++ b/services/core/java/com/android/server/pm/Installer.java
+@@ -40,6 +40,8 @@ import dalvik.system.VMRuntime;
+ 
+ import java.io.FileDescriptor;
+ import java.util.Arrays;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.TimeUnit;
+ 
+ public class Installer extends SystemService {
+     private static final String TAG = "Installer";
+@@ -92,9 +94,13 @@ public class Installer extends SystemService {
+     public static final int FLAG_CLEAR_APP_DATA_KEEP_ART_PROFILES =
+             IInstalld.FLAG_CLEAR_APP_DATA_KEEP_ART_PROFILES;
+ 
++    // lepton: How long calls wait for the connection to installd, see checkBeforeRemote().
++    private static final long CONNECT_WAIT_MS = 10 * DateUtils.SECOND_IN_MILLIS;
++
+     private final boolean mIsolated;
+ 
+     private volatile IInstalld mInstalld;
++    private volatile CountDownLatch mInstalldLatch = new CountDownLatch(1);
+     private volatile Object mWarnIfHeld;
+ 
+     public Installer(Context context) {
+@@ -123,6 +129,7 @@ public class Installer extends SystemService {
+     public void onStart() {
+         if (mIsolated) {
+             mInstalld = null;
++            mInstalldLatch.countDown();
+         } else {
+             connect();
+         }
+@@ -136,6 +143,7 @@ public class Installer extends SystemService {
+                     @Override
+                     public void binderDied() {
+                         Slog.w(TAG, "installd died; reconnecting");
++                        mInstalldLatch = new CountDownLatch(1);
+                         connect();
+                     }
+                 }, 0);
+@@ -146,6 +154,7 @@ public class Installer extends SystemService {
+ 
+         if (binder != null) {
+             mInstalld = IInstalld.Stub.asInterface(binder);
++            mInstalldLatch.countDown();
+             try {
+                 invalidateMounts();
+             } catch (InstallerException ignored) {
+@@ -171,9 +180,18 @@ public class Installer extends SystemService {
+         if (mIsolated) {
+             Slog.i(TAG, "Ignoring request because this installer is isolated");
+             return false;
+-        } else {
+-            return true;
+         }
++
++        // lepton: Wait until connect() found installd, like Android 14 does. Until then,
++        // mInstalld is null, and every call would fail.
++        try {
++            if (!mInstalldLatch.await(CONNECT_WAIT_MS, TimeUnit.MILLISECONDS)) {
++                Slog.w(TAG, "Timed out waiting for installd");
++            }
++        } catch (InterruptedException e) {
++            // Do nothing.
++        }
++        return true;
+     }
+ 
+     public long createAppData(String uuid, String packageName, int userId, int flags, int appId,
+-- 
+2.34.1
+
