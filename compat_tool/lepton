@@ -377,6 +377,24 @@ case "${COMMAND}" in
         # doesn't have it.)
         podman_attach --no-term sh -c 'pm disable android.ext.services/com.android.adservices.service.common.AdExtBootCompletedReceiver' </dev/null >/dev/null 2>&1 || true
 
+        # APEX apps (MediaProvider, PermissionController, ExtServices, ...) can't be
+        # compiled when the image is built, and Android doesn't compile them on its
+        # own here either. Without this they were verified at runtime and
+        # interpreted on every start, MediaProvider included, which the storage
+        # mount (and therefore the app launch) waits for. The artifacts end up in
+        # /data/dalvik-cache, i.e. in the sysbake. (Android 14 needs the artd patch
+        # that puts artifacts of read-only dex files into the dalvik-cache.)
+        println "Compiling APEX apps..."
+        podman_attach --no-term sh -c '
+            for pkg in $(cmd package list packages -f -s | sed -n "s|^package:/apex/.*=\([^=]*\)$|\1|p"); do
+                if cmd package compile -m speed-profile -f "${pkg}" >/dev/null 2>&1; then
+                    echo "Compiled ${pkg}"
+                else
+                    echo "Failed to compile ${pkg}"
+                fi
+            done
+        ' </dev/null || true
+
         println "Finalizing bake process..."
         kill_container "${LEPTON_CONTEXT}" --quiet
         trap "-" INT TERM ERR
