@@ -371,6 +371,12 @@ case "${COMMAND}" in
             echo "Waiting for com.android.systemui profile to initialize."
             sleep 1
         done
+        # ExtServices must stay, but its AdServices back-compat receiver (only meant
+        # for Android S/T) starts the ".adservices" process on every BOOT_COMPLETED.
+        # Disabled here, it stays disabled in the sysbake. (Android 11's ExtServices
+        # doesn't have it.)
+        podman_attach --no-term sh -c 'pm disable android.ext.services/com.android.adservices.service.common.AdExtBootCompletedReceiver' </dev/null >/dev/null 2>&1 || true
+
         println "Finalizing bake process..."
         kill_container "${LEPTON_CONTEXT}" --quiet
         trap "-" INT TERM ERR

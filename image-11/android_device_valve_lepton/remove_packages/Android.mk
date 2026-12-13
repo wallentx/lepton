@@ -35,6 +35,7 @@ LOCAL_OVERRIDES_PACKAGES := $(LOCAL_OVERRIDES_PACKAGES) \
 	PacProcessor \
 	PrintRecommendationService \
 	PrintSpooler \
+	SecureElement \
 	SimAppDialog \
 	Traceur \
 	WallpaperBackup \

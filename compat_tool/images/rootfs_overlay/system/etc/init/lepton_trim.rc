@@ -1,0 +1,64 @@
+# Native services that Lepton does not need. Each is replaced by an inert
+# definition: /system/bin/true, disabled and oneshot, so that neither
+# `class_start` nor an explicit `start` (lmkd is started explicitly in
+# early-init on Android 14) runs the real binary. Their sockets are not
+# created either, so clients fail fast instead of blocking.
+#
+# `override` makes this win whether this file is parsed before or after the
+# original definition (APEX configs are parsed later and are rejected as
+# duplicates). Defining a service that an image doesn't have is harmless.
+
+# Low memory killer. Android 14's ActivityManager no longer talks to it
+# (frameworks/base 0011-Disable-lmkd-connection-to-ActivityManager.patch), so
+# every process keeps its zygote oom_score_adj and lmkd's PSI-based kills
+# would pick the heaviest process: the game. The Android 11 image already
+# doesn't run it.
+service lmkd /system/bin/true
+    override
+    class core
+    user root
+    disabled
+    oneshot
+
+# Metrics collection. Writers use the statsdw socket (connect fails without
+# it) and system_server's StatsManagerService buffers puller registrations
+# until statsd shows up.
+service statsd /system/bin/true
+    override
+    class main
+    user root
+    disabled
+    oneshot
+
+# Identity credential store (android.security.identity), only used by the
+# IdentityCredential API.
+service credstore /system/bin/true
+    override
+    class core
+    user root
+    disabled
+    oneshot
+
+# Collects dmesg for dropbox after boot_completed (Android 14), i.e. while
+# the game is starting up.
+service dmesgd /system/bin/true
+    override
+    class main
+    user root
+    disabled
+    oneshot
+
+# The atrace HAL only adds vendor trace categories. Keep it available in dev
+# mode for perfetto; elsewhere it is still started on demand through its
+# hwbinder interface.
+service vendor.atrace-hal-1-0 /vendor/bin/hw/android.hardware.atrace@1.0-service
+    override
+    interface android.hardware.atrace@1.0::IAtraceDevice default
+    class early_hal
+    user system
+    group system
+    disabled
+    oneshot
+
+on property:ro.lepton.devmode=true
+    start vendor.atrace-hal-1-0

@@ -77,4 +77,18 @@ if [[ "${REMOVE_BLUETOOTH_APKS}" == "true" ]]; then
     find "${OUTPUT_DIR}" -type f -iname '*Bluetooth*.apk' -delete
 fi
 
+shopt -s nullglob
+for APEX_APP in "${REMOVE_APEX_APPS[@]}"; do
+    if [[ "${FLATTEN_APEXES}" != "true" ]]; then
+        echo "ERROR: REMOVE_APEX_APPS needs FLATTEN_APEXES=true" >&2
+        exit 1
+    fi
+    # Apps in APEXes are installed as <name>@<version>
+    APEX_APP_DIRS=("${OUTPUT_DIR}/rootfs/system/apex/${APEX_APP}"@*)
+    if (( ${#APEX_APP_DIRS[@]} == 0 )); then
+        echo "WARNING: ${APEX_APP} not found, can't remove it" >&2
+    fi
+    rm -rf "${APEX_APP_DIRS[@]}"
+done
+
 echo "Done!"
