@@ -53,11 +53,17 @@ function setup_mounts()
             # Android always does this, but Android is also totally okay with loading a random
             # `.apk` name.
             mapfile -t APKS < <(compgen -G "${APP_APK_DIR}/*.apk" || true)
-            for APK in "${APKS[@]}"; do
-                if [[ "$(extract_app_id "${APK}")" == "${APP_ID}" ]]; then
-                    BASE_APK="$(lepton_basename "${APK}")"
-                fi
-            done
+            if (( ${#APKS[@]} == 1 )); then
+                # APP_APK_DIR is the directory of the app's .apk, so if it's the
+                # only one there, no need to run apk_extractor on it again.
+                BASE_APK="$(lepton_basename "${APKS[0]}")"
+            else
+                for APK in "${APKS[@]}"; do
+                    if [[ "$(extract_app_id "${APK}")" == "${APP_ID}" ]]; then
+                        BASE_APK="$(lepton_basename "${APK}")"
+                    fi
+                done
+            fi
         fi
     else
         APP_APK_DIR="$(get_baked_app_data_dir)/app_lowerdir"
@@ -464,15 +470,21 @@ function generate_zygote_launch_rc()
         done
 
         if [[ -n "$(which steamvr)" ]]; then
-            podman_mount_entry "$(steamvr path)" "$(steamvr path)" rw
+            # Each `steamvr ...` call runs several processes, so ask once per path
+            local STEAMVR_PATH STEAMVR_LOGPATH STEAMVR_CONFIGPATH
+            STEAMVR_PATH="$(steamvr path)"
+            STEAMVR_LOGPATH="$(steamvr logpath)"
+            STEAMVR_CONFIGPATH="$(steamvr configpath)"
+
+            podman_mount_entry "${STEAMVR_PATH}" "${STEAMVR_PATH}" rw
             # vrclient.so hardcodes this path
-            podman_mount_entry "$(steamvr path)" "/data/steamvr/runtime" rw
-            podman_mount_entry "$(steamvr logpath)" "$(steamvr logpath)" rw
-            podman_mount_entry "$(steamvr configpath)" "$(steamvr configpath)" ro
+            podman_mount_entry "${STEAMVR_PATH}" "/data/steamvr/runtime" rw
+            podman_mount_entry "${STEAMVR_LOGPATH}" "${STEAMVR_LOGPATH}" rw
+            podman_mount_entry "${STEAMVR_CONFIGPATH}" "${STEAMVR_CONFIGPATH}" ro
 
             # vrclient falls back to /data/steamvrconfig (not mounted) when unset.
-            println "    setenv VR_CONFIG_PATH $(steamvr configpath)" >> "${ZYGOTE_LAUNCH_RC}"
-            println "    setenv VR_LOG_PATH $(steamvr logpath)" >> "${ZYGOTE_LAUNCH_RC}"
+            println "    setenv VR_CONFIG_PATH ${STEAMVR_CONFIGPATH}" >> "${ZYGOTE_LAUNCH_RC}"
+            println "    setenv VR_LOG_PATH ${STEAMVR_LOGPATH}" >> "${ZYGOTE_LAUNCH_RC}"
         fi
     fi
 

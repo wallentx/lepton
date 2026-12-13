@@ -134,6 +134,9 @@ function setup_container()
 {
     cleanup_container
 
+    # Look up the container's addresses once, they are needed all over the setup
+    cache_podman_ips
+
     # Mount in vulkan layers, if requested by certain environment variables
     enable_vulkan_layers
 
@@ -308,10 +311,9 @@ function start_container()
 
     (
         # Wait 10s for app to start up, so that we can filter to only our PID's messages, if possible.
-        local T_START=$(date "+%s")
-        while [[ -z "$(guess_app_pid)" ]] && (( $(date "+%s") < ${T_START} + 10)); do
-            sleep 0.1
-        done
+        # The polling happens inside the container: one podman exec instead of up to
+        # three per try, which used to be ~25 podman calls while the game was starting.
+        guess_app_pid 10 >/dev/null
         logcat_container | tee -a "$(lepton_log_file)"
     ) &
 
@@ -460,18 +462,29 @@ function wait_for_prop()
     done
 }
 
+# Prints the PID of the app (or nothing). With an argument, waits up to that
+# many seconds for the app to start. Everything happens in one podman exec.
 function guess_app_pid()
 {
-    local PID="$(podman_attach --no-term sh -c "getprop ro.lepton.application_pid" 2>/dev/null)"
-    if [[ -n "${PID}" ]]; then
-         echo -n "${PID}"
-         return
-    fi
-    local APP_ID="$(podman_attach --no-term sh -c "getprop lepton.active_app_id" 2>/dev/null)"
-    if [[ -n "${APP_ID}" ]]; then
-         local PID=$(podman_attach --no-term sh -c "pgrep -f ${APP_ID}" | head -1 | awk '{ print $1 }')
-         echo -n "${PID}"
-    fi
+    local TRIES=$(( ${1:-0} * 10 ))
+    podman_attach --no-term sh -c '
+        tries=$1
+        while :; do
+            pid="$(getprop ro.lepton.application_pid)"
+            if [ -z "${pid}" ]; then
+                app_id="$(getprop lepton.active_app_id)"
+                if [ -n "${app_id}" ]; then
+                    pid="$(pgrep -f "${app_id}" | head -1)"
+                fi
+            fi
+            if [ -n "${pid}" ] || [ "${tries}" -le 0 ]; then
+                break
+            fi
+            tries=$((tries - 1))
+            sleep 0.1
+        done
+        echo -n "${pid}"
+    ' guess_app_pid "${TRIES}" 2>/dev/null | head -1 | awk '{ printf "%s", $1 }' || true
 }
 
 function attach_container()
@@ -667,8 +680,18 @@ function kill_container()
             ;;
     esac
 
-    STOP_OUTPUT="$(podman exec -i "lepton-${CONTEXT}" /system/bin/reboot -p 2>&1 || true)"
-    STOP_OUTPUT+="$(podman stop -t 0 "lepton-${CONTEXT}" 2>&1 || true)"
+    # Nothing to stop if the container is gone or has already exited (e.g. the
+    # one left over from the last launch): that would just be two failing
+    # podman calls on every start.
+    case "${STATE}" in
+        ""|exited|stopped|removing)
+            STOP_OUTPUT=""
+            ;;
+        *)
+            STOP_OUTPUT="$(podman exec -i "lepton-${CONTEXT}" /system/bin/reboot -p 2>&1 || true)"
+            STOP_OUTPUT+="$(podman stop -t 0 "lepton-${CONTEXT}" 2>&1 || true)"
+            ;;
+    esac
 
     # Can't wait for ourselves:
     if ! is_ancestor_of "${LEPTON_PID}" "$$"; then
