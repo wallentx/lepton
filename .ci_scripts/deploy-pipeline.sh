@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Deploy the compat tool and the Android rootfs of a GitLab pipeline to a device.
+# Deploy the compat tool, the Android rootfs and the sysbake of a GitLab pipeline
+# to a device.
 #
 # Usage: deploy-pipeline.sh <11|14> <pipeline id or URL> [device IP or host name]
 #
@@ -9,8 +10,15 @@
 # the pipeline, decompresses them, rsyncs them to /home/steamos/compat_tool.tar
 # and /home/steamos/rootfs-<11|14>.tar on steamos@<device> and extracts them
 # there into the directory that `cdf` (Android 11) or `cdf14` (Android 14)
-# changes to in the device's shell, after emptying that directory (except for
-# sysbake/ and sysbake.xattrs).
+# changes to in the device's shell, after emptying that directory.
+#
+# From sysbake-job (Android 11) or sysbake-14-job (Android 14) it also deploys
+# install/sysbake.tar.zst (extracted to sysbake/), sysbake.xattrs and the boot
+# permission files sysbake.acl and rootfs-boot.acl. The full permission files
+# compat_tool.acl and images/rootfs.acl are part of the tarballs.
+#
+# Fails before changing anything on the device if one of these jobs did not
+# succeed or lacks one of these artifacts.
 #
 # Without a device address, the device that answers to frame.local over mDNS is
 # used (as steamos@frame, or steamos@frame.local if plain "frame" doesn't resolve).
@@ -36,8 +44,8 @@ usage() {
 ANDROID_VERSION="${1}"
 PIPELINE="${2}"
 case "${ANDROID_VERSION}" in
-    11) ROOTFS_JOB=prepare-rootfs-job;    CD_COMMAND=cdf ;;
-    14) ROOTFS_JOB=prepare-rootfs-14-job; CD_COMMAND=cdf14 ;;
+    11) ROOTFS_JOB=prepare-rootfs-job;    SYSBAKE_JOB=sysbake-job;    CD_COMMAND=cdf ;;
+    14) ROOTFS_JOB=prepare-rootfs-14-job; SYSBAKE_JOB=sysbake-14-job; CD_COMMAND=cdf14 ;;
     *) echo "Android version must be 11 or 14, not '${ANDROID_VERSION}'" >&2; usage ;;
 esac
 if [[ $# -eq 3 ]]; then
@@ -119,7 +127,7 @@ if [[ -z "${TARGET_DIR}" ]] || ! "${SSH[@]}" "${DEVICE}" "test -d '${TARGET_DIR}
     echo "Is the device reachable and is ${CD_COMMAND} defined in its ~/.bashrc?" >&2
     exit 1
 fi
-# It gets emptied (but for sysbake/ and sysbake.xattrs) before the extraction: only accept an empty directory or an
+# It gets emptied before the extraction: only accept an empty directory or an
 # existing Lepton install, never the home directory or anything near /.
 if ! "${SSH[@]}" "${DEVICE}" "d='${TARGET_DIR}'
         case \"\$d\" in /|/home|/home/*/|\"\$HOME\"|\"\$HOME/\") exit 1 ;; esac
@@ -149,39 +157,78 @@ job_id() {
 }
 COMPAT_TOOL_JOB_ID="$(job_id "${COMPAT_TOOL_JOB}")"
 ROOTFS_JOB_ID="$(job_id "${ROOTFS_JOB}")"
+SYSBAKE_JOB_ID="$(job_id "${SYSBAKE_JOB}")"
 
 CACHE_DIR="${LEPTON_DEPLOY_CACHE:-${XDG_CACHE_HOME:-${HOME}/.cache}/lepton-deploy}/pipeline-${PIPELINE_ID}-android${ANDROID_VERSION}"
 mkdir -p "${CACHE_DIR}"
 
-# fetch <job id> <artifact name>: download <name>.tar.zst and decompress it to <name>.tar
+# fetch <job id> <artifact name> [<artifact dir>]: download [<dir>/]<name>.tar.zst
+# and decompress it to <name>.tar
 fetch() {
-    local job="$1" name="$2"
+    local job="$1" name="$2" dir="${3:+${3}/}"
     if [[ -f "${CACHE_DIR}/${name}.tar" ]]; then
         echo "${name}.tar already downloaded"
         return
     fi
     echo "Downloading ${name}.tar.zst from job ${job} ..."
-    api --progress-bar --output "${CACHE_DIR}/${name}.tar.zst.part" \
-        "${API}/jobs/${job}/artifacts/${name}.tar.zst"
+    if ! api --progress-bar --output "${CACHE_DIR}/${name}.tar.zst.part" \
+            "${API}/jobs/${job}/artifacts/${dir}${name}.tar.zst"; then
+        rm -f "${CACHE_DIR}/${name}.tar.zst.part"
+        echo "Could not download the artifact ${dir}${name}.tar.zst of job ${job}" >&2
+        exit 1
+    fi
     mv "${CACHE_DIR}/${name}.tar.zst.part" "${CACHE_DIR}/${name}.tar.zst"
     echo "Decompressing ${name}.tar.zst ..."
     unzstd -f -q -o "${CACHE_DIR}/${name}.tar.part" "${CACHE_DIR}/${name}.tar.zst"
     mv "${CACHE_DIR}/${name}.tar.part" "${CACHE_DIR}/${name}.tar"
     rm -f "${CACHE_DIR}/${name}.tar.zst"
 }
+
+# fetch_file <job id> <artifact path>: download a small artifact file into the
+# cache, under its file name.
+fetch_file() {
+    local job="$1" path="$2"
+    local name="${path##*/}"
+    if [[ -f "${CACHE_DIR}/${name}" ]]; then
+        echo "${name} already downloaded"
+        return 0
+    fi
+    if ! api --output "${CACHE_DIR}/${name}.part" "${API}/jobs/${job}/artifacts/${path}"; then
+        rm -f "${CACHE_DIR}/${name}.part"
+        echo "Could not download the artifact ${path} of job ${job}" >&2
+        exit 1
+    fi
+    mv "${CACHE_DIR}/${name}.part" "${CACHE_DIR}/${name}"
+    echo "Downloaded ${name} from job ${job}"
+}
+
+# Fetch the small files first, so a pipeline without them fails fast.
+SYSBAKE_FILES=()
+for name in sysbake.xattrs sysbake.acl rootfs-boot.acl; do
+    fetch_file "${SYSBAKE_JOB_ID}" "install/${name}"
+    SYSBAKE_FILES+=("${CACHE_DIR}/${name}")
+done
 fetch "${COMPAT_TOOL_JOB_ID}" compat_tool
 fetch "${ROOTFS_JOB_ID}" rootfs
+fetch "${SYSBAKE_JOB_ID}" sysbake install
 
 echo "Copying the tarballs to ${DEVICE}:/home/steamos ..."
 REMOTE_ROOTFS="/home/steamos/rootfs-${ANDROID_VERSION}.tar"
 rsync -P --inplace -e "${SSH[*]}" "${CACHE_DIR}/compat_tool.tar" "${DEVICE}:/home/steamos/compat_tool.tar"
 rsync -P --inplace -e "${SSH[*]}" "${CACHE_DIR}/rootfs.tar" "${DEVICE}:${REMOTE_ROOTFS}"
+REMOTE_SYSBAKE="/home/steamos/sysbake-${ANDROID_VERSION}.tar"
+rsync -P --inplace -e "${SSH[*]}" "${CACHE_DIR}/sysbake.tar" "${DEVICE}:${REMOTE_SYSBAKE}"
 
-echo "Emptying ${TARGET_DIR} (keeping sysbake/ and sysbake.xattrs) and extracting them into it ..."
+echo "Emptying ${TARGET_DIR} and extracting them into it ..."
 "${SSH[@]}" "${DEVICE}" "set -e
-    find '${TARGET_DIR}' -mindepth 1 -maxdepth 1 ! -name sysbake ! -name sysbake.xattrs -exec chmod -R u+w {} + 2>/dev/null || true
-    find '${TARGET_DIR}' -mindepth 1 -maxdepth 1 ! -name sysbake ! -name sysbake.xattrs -exec rm -rf {} + 2>/dev/null || true
+    find '${TARGET_DIR}' -mindepth 1 -maxdepth 1 -exec chmod -R u+rwx {} + 2>/dev/null || true
+    find '${TARGET_DIR}' -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
     tar -C '${TARGET_DIR}' -xpf /home/steamos/compat_tool.tar
-    tar -C '${TARGET_DIR}' -xpf '${REMOTE_ROOTFS}'"
+    tar -C '${TARGET_DIR}' -xpf '${REMOTE_ROOTFS}'
+    mkdir '${TARGET_DIR}/sysbake'
+    tar --xattrs -C '${TARGET_DIR}/sysbake' -xpf '${REMOTE_SYSBAKE}'"
+
+echo "Copying sysbake.xattrs, sysbake.acl and rootfs-boot.acl to ${DEVICE}:${TARGET_DIR} ..."
+rsync --chmod=F644 -e "${SSH[*]}" "${SYSBAKE_FILES[@]}" "${DEVICE}:${TARGET_DIR}/"
 
 echo "Done: pipeline ${PIPELINE_ID} (Android ${ANDROID_VERSION}) is in ${DEVICE}:${TARGET_DIR}"

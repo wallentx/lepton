@@ -93,6 +93,7 @@ tar --xattrs --zstd -cf "${OWD}"/install/sysbake.tar.zst -C "${WORKDIR}"/sysbake
 
 pushd "${WORKDIR}"
 getfattr -R -d -m '-' sysbake > "${OWD}"/install/sysbake.xattrs
+"${OWD}"/.ci_scripts/save-boot-permissions.sh "${WORKDIR}" "${OWD}"/install
 popd
 
 popd

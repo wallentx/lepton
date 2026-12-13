@@ -49,6 +49,9 @@ mkdir -p liblepton/images/rootfs_overlay/vendor/bin
 install -m755 ${PROJECT_DIR}/compat_tool/liblepton/binderctl/bin/binderctl images/rootfs_overlay/vendor/bin/binderctl
 echo "${LEPTON_VERSION}" > version.txt
 
+# Steam does not restore file permissions, lepton restores them at startup.
+"${CI_DIR}"/save-permissions.sh . compat_tool.acl
+
 tar --zstd -cf "${PROJECT_DIR}"/compat_tool.tar.zst .
 
 popd
