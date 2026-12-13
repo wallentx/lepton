@@ -8,12 +8,12 @@ on property:sys.boot_completed=1
 
 on post-fs-data
     mkdir /data/icons 0775 system system
-    mkdir /data/waydroid_tmp 0755 host system
+    mkdir /data/waydroid_tmp 0755 root system
 
 service vendor.audio-hal-2-0 /vendor/bin/hw/android.hardware.audio@2.0-service
     override
     class hal
-    user host
+    user root
     # media gid needed for /dev/fm (radio) and for /data/misc/media (tee)
     group audioserver audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock
     capabilities BLOCK_SUSPEND
@@ -29,11 +29,11 @@ service vendor.audio-hal-2-0 /vendor/bin/hw/android.hardware.audio@2.0-service
 service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service
     override
     class hal
-    user host
+    user root
     # media gid needed for /dev/fm (radio) and for /data/misc/media (tee)
-    # Lepton: We also need to be part of the host group (in Lepton that's host:steamos -> container:0)
+    # Lepton: We also need to be part of the host user's group (mapped to root in the container)
     # such that libpulse uses the right credentials.
-    group host audioserver audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock context_hub
+    group root audioserver audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock context_hub
     capabilities BLOCK_SUSPEND
     ioprio rt 4
     task_profiles ProcessCapacityHigh HighPerformance
@@ -42,7 +42,7 @@ service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service
 service vendor.hwcomposer-2-1 /vendor/bin/hw/android.hardware.graphics.composer@2.1-service --desktop_file_hint=Waydroid.desktop
     override
     class hal animation
-    user host
+    user root
     group system graphics drmrpc
     capabilities SYS_NICE
     onrestart restart surfaceflinger

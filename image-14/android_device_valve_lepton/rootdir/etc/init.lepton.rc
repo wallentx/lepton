@@ -9,11 +9,11 @@ on property:sys.boot_completed=1
 service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service
     override
     class hal
-    user host
+    user root
     # media gid needed for /dev/fm (radio) and for /data/misc/media (tee)
-    # Lepton: We also need to be part of the host group (in Lepton that's host:steamos -> container:0)
+    # Lepton: We also need to be part of the host user's group (mapped to root in the container)
     # such that libpulse uses the right credentials.
-    group host audioserver audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock context_hub
+    group root audioserver audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock context_hub
     capabilities BLOCK_SUSPEND
     # setting RLIMIT_RTPRIO allows binder RT priority inheritance
     rlimit rtprio 10 10
@@ -24,7 +24,7 @@ service vendor.audio-hal /vendor/bin/hw/android.hardware.audio.service
 service vendor.hwcomposer-2-1 /vendor/bin/hw/android.hardware.graphics.composer@2.1-service
     override
     class hal animation
-    user host
+    user root
     group system graphics drmrpc
     capabilities SYS_NICE
     onrestart restart surfaceflinger

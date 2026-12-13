@@ -161,8 +161,6 @@ function setup_props()
     props_echo "service.sf.prime_shader_cache=0"
 
     props_echo "waydroid.host.user=$(id -u -n)"
-    # In Lepton $USER:$GROUP is mapped to 0:0 since we run in a unprivileged "single-user" mode.
-    props_echo "waydroid.host.uid=0"
     props_echo "waydroid.host.gid=0"
     props_echo "waydroid.xdg_runtime_dir=/waydroid/xdg"
     props_echo "waydroid.pulse_runtime_path=/waydroid/xdg/pulse"
