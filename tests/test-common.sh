@@ -1,8 +1,19 @@
 #!/bin/bash
 
+# Prints to the job log. During CI (see .ci_scripts/run-tests.sh), stdout and
+# stderr only go to test-output.log, and TEST_CONSOLE_FD is the job log.
+function test_console()
+{
+    if [[ -n "${TEST_CONSOLE_FD:-}" ]]; then
+        printf '%s\n' "$*" >&"${TEST_CONSOLE_FD}"
+    else
+        printf '%s\n' "$*"
+    fi
+}
+
 function test_log()
 {
-    echo "${TEST_PREFIX}$*"
+    test_console "${TEST_PREFIX}$*"
     echo "${TEST_PREFIX}$*" >> "${TEST_LOGFILE}"
 }
 

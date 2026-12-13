@@ -4,6 +4,19 @@ set -euo pipefail
 
 OWD=$(pwd)
 
+# During CI, only test results (test_log, test_failure) go to the job log.
+# Everything else (setup, lepton and podman output, container logs, ...) only
+# ends up in test-output.log.
+sudo touch "${OWD}/test-output.log"
+sudo chown steamos:steamos "${OWD}/test-output.log"
+export TEST_LOGFILE=${OWD}/test-output.log
+
+exec {console_fd}>&1
+export TEST_CONSOLE_FD="${console_fd}"
+exec >>"${TEST_LOGFILE}" 2>&1
+
+trap 'echo "run-tests.sh failed (line ${LINENO}), see test-output.log for details." >&"${TEST_CONSOLE_FD}"' ERR
+
 WORKDIR="/home/steamos/.local/share/Steam/steamapps/lepton"
 mkdir -p "${WORKDIR}"
 
@@ -90,10 +103,6 @@ sudo tee /etc/containers/containers.conf >/dev/null <<'EOF'
 cgroup_manager = "cgroupfs"
 EOF
 
-sudo touch "${OWD}/test-output.log"
-sudo chown steamos:steamos "${OWD}/test-output.log"
-export TEST_LOGFILE=${OWD}/test-output.log
-
 sudo touch "${OWD}/test-trace.log"
 sudo chown steamos:steamos "${OWD}/test-trace.log"
 exec {xtrace_fd}> "${OWD}/test-trace.log"
@@ -154,8 +163,6 @@ case "$1" in
         ${OWD}/tests/test-repeated-start.sh
         ;;
 esac
-
-cat ${TEST_LOGFILE}
 
 popd
 
