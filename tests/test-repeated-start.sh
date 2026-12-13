@@ -77,19 +77,9 @@ while (( running > 0 )); do
     running=$((running - 1))
 done
 
-function android_sdk_version()
-{
-    cat ./images/rootfs/system/build.prop | grep ro.build.version.sdk= | sed "s/.*=//g"
-}
-
 if (( failed > 0 )); then
     test_log "test repeated start test failed $failed times."
-
-    # Our android 30 image sometimes fails to start...
-    # Might be some patch that breaks it or some android bug...
-    if [[ "$(android_sdk_version)" != "30" ]]; then
-       test_failure
-    fi
+    test_failure
 fi
 
 test_log "test repeated start test finished"
