@@ -7,6 +7,8 @@ source "$TESTS_DIR"/test-common.sh
 
 prepare_tests
 
+sudo pacman -Syu tesseract tesseract-data imagemagick
+
 test_log "Testing screen contents"
 
 cp tests/test-apk.apk .
