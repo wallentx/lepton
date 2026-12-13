@@ -713,30 +713,80 @@ function dump_logcat()
     fi
 }
 
+# Print the steamapps directory of every mounted Steam library (internal
+# storage, SD cards, other drives), once each, in Steam's order.
+function list_steamapps_dirs()
+{
+    local VDF LINE LIBRARY REAL
+    local -A SEEN=()
+    local LIBRARIES=("${STEAM_PATH}")
+
+    for VDF in "${STEAMAPPS_PATH}/libraryfolders.vdf" "${STEAM_PATH}/config/libraryfolders.vdf"; do
+        [[ -r "${VDF}" ]] || continue
+        while IFS= read -r LINE; do
+            if [[ "${LINE}" =~ ^[[:space:]]*\"path\"[[:space:]]+\"(.*)\"[[:space:]]*$ ]]; then
+                # Undo VDF escaping of \ and "
+                LIBRARY="${BASH_REMATCH[1]//\\\"/\"}"
+                LIBRARIES+=("${LIBRARY//\\\\/\\}")
+            fi
+        done <"${VDF}"
+    done
+
+    for LIBRARY in "${LIBRARIES[@]}"; do
+        REAL="$(realpath -e -- "${LIBRARY}/steamapps" 2>/dev/null)" || continue
+        [[ -z "${SEEN[${REAL}]:-}" ]] || continue
+        SEEN["${REAL}"]=1
+        println "${REAL}"
+    done
+}
+
+# Print the appmanifest of every installed Steam app, across all libraries
+function list_appmanifests()
+{
+    local DIR
+    while IFS= read -r DIR; do
+        compgen -G "${DIR}/appmanifest_*.acf" || true
+    done < <(list_steamapps_dirs)
+}
+
+# Print the install directory of the Steam app whose name or install dir is $1
+function find_steam_app_dir()
+{
+    local GAME INSTALLDIR
+    while IFS= read -r GAME; do
+        INSTALLDIR="$(grep "\"installdir\"" "${GAME}" | cut -d'"' -f4)"
+        if [[ "${INSTALLDIR}" == "${1}" ]] || [[ "$(grep "\"name\"" "${GAME}" | cut -d'"' -f4)" == "${1}" ]]; then
+            println "$(dirname "${GAME}")/common/${INSTALLDIR}"
+            return 0
+        fi
+    done < <(list_appmanifests)
+    return 1
+}
+
 function list_android_games()
 {
-    STEAMAPPS_PATH="${HOME}/.local/share/Steam/steamapps"
-    for GAME in ${STEAMAPPS_PATH}/appmanifest_*.acf; do
+    local GAME INSTALLDIR
+    while IFS= read -r GAME; do
         INSTALLDIR="$(grep "\"installdir\"" "${GAME}" | cut -d'"' -f4)"
-        if compgen -G "${STEAMAPPS_PATH}/common/${INSTALLDIR}/*.apk" >/dev/null; then
+        if compgen -G "$(dirname "${GAME}")/common/${INSTALLDIR}/*.apk" >/dev/null; then
             println "\"$(grep "\"name\"" "${GAME}" | cut -d'"' -f4)\""
         fi
-    done
+    done < <(list_appmanifests)
 }
 
 function list_live_android_games()
 {
-    STEAMAPPS_PATH="${HOME}/.local/share/Steam/steamapps"
-    for GAME in ${STEAMAPPS_PATH}/appmanifest_*.acf; do
+    local GAME GAMENAME INSTALLDIR APPID
+    while IFS= read -r GAME; do
         GAMENAME="$(grep "\"name\"" "${GAME}" | cut -d'"' -f4)"
         if [[ "${GAMENAME}" == "${1:-}"* ]]; then
             INSTALLDIR="$(grep "\"installdir\"" "${GAME}" | cut -d'"' -f4)"
             APPID="$(grep "\"appid\"" "${GAME}" | cut -d'"' -f4)"
-            if is_context_live steamlaunch-"${APPID}" && compgen -G "${STEAMAPPS_PATH}/common/${INSTALLDIR}/*.apk" >/dev/null; then
+            if is_context_live steamlaunch-"${APPID}" && compgen -G "$(dirname "${GAME}")/common/${INSTALLDIR}/*.apk" >/dev/null; then
                 println "\"${GAMENAME}\""
             fi
         fi
-    done
+    done < <(list_appmanifests)
 }
 
 function list_contexts()
@@ -760,13 +810,14 @@ function is_context_live()
     list_live_contexts | grep -Fxq "${CONTEXT}" && return 0
 
     if ! is_steamlaunch "${CONTEXT}"; then
-        for GAME in ${STEAMAPPS_PATH}/appmanifest_*.acf; do
+        local GAME
+        while IFS= read -r GAME; do
             if [[ "$(grep "\"name\"" "${GAME}" | cut -d'"' -f4)" == "${CONTEXT}" ]]; then
                 local STEAMLAUNCH_CONTEXT="steamlaunch-$(grep "\"appid\"" "${GAME}" | cut -d'"' -f4)"
                 list_live_contexts | grep -Fxq "${STEAMLAUNCH_CONTEXT}"
                 return $?
             fi
-        done
+        done < <(list_appmanifests)
     fi
 
     return 1
@@ -920,15 +971,18 @@ function determine_app()
     if ! is_sysbake && [[ "${LEPTON_CONTEXT}" != "dev" ]] && ! is_steamlaunch "${LEPTON_CONTEXT}" && [[ "${LEPTON_CONTEXT}" != *".apk" ]]; then
         # Might be the name of a game, let's see.
         # This might be slow when there's a ton of games, but it's kind of a debug option anyways.
-        for GAME in ${STEAMAPPS_PATH}/appmanifest_*.acf; do
+        local GAME GAME_STEAMAPPS
+        while IFS= read -r GAME; do
             if [[ "$(grep "\"name\"" "${GAME}" | cut -d'"' -f4)" == "${LEPTON_CONTEXT}" ]]; then
+                # The game may live in any Steam library, e.g. on an SD card
+                GAME_STEAMAPPS="$(dirname "${GAME}")"
                 export SteamAppId="$(grep "\"appid\"" "${GAME}" | cut -d'"' -f4)"
-                export STEAM_COMPAT_INSTALL_PATH="${STEAMAPPS_PATH}/common/$(grep "\"installdir\"" "${GAME}" | cut -d'"' -f4)"
-                export STEAM_COMPAT_DATA_PATH="${STEAMAPPS_PATH}/compatdata/${SteamAppId}"
+                export STEAM_COMPAT_INSTALL_PATH="${GAME_STEAMAPPS}/common/$(grep "\"installdir\"" "${GAME}" | cut -d'"' -f4)"
+                export STEAM_COMPAT_DATA_PATH="${GAME_STEAMAPPS}/compatdata/${SteamAppId}"
                 # We don't know what the library paths would be, so just make sure we mount everything
-                export STEAM_COMPAT_LIBRARY_PATHS="${STEAMAPPS_PATH}"
-                export STEAM_COMPAT_SHADER_PATH="${STEAMAPPS_PATH}/shadercache/${SteamAppId}"
-                export STEAM_FOSSILIZE_DUMP_PATH="${STEAMAPPS_PATH}/shadercache/${SteamAppId}/fozpipelinesv6/steamapp_pipeline_cache"
+                export STEAM_COMPAT_LIBRARY_PATHS="${GAME_STEAMAPPS}"
+                export STEAM_COMPAT_SHADER_PATH="${GAME_STEAMAPPS}/shadercache/${SteamAppId}"
+                export STEAM_FOSSILIZE_DUMP_PATH="${GAME_STEAMAPPS}/shadercache/${SteamAppId}/fozpipelinesv6/steamapp_pipeline_cache"
                 if [[ -n "${APP}" ]]; then
                     export APP_PATH="${STEAM_COMPAT_INSTALL_PATH}/${APP}"
                 else
@@ -938,7 +992,7 @@ function determine_app()
                 LEPTON_CONTEXT="steamlaunch-${SteamAppId}"
                 break
             fi
-        done
+        done < <(list_appmanifests)
     elif [[ "${LEPTON_CONTEXT}" == *".apk" ]]; then
         local APK_FULL_PATH="${LEPTON_CONTEXT}"
         export LEPTON_CONTEXT="$(basename "${APK_FULL_PATH}" | sed 's/[^a-zA-Z0-9_.-]/_/g')"

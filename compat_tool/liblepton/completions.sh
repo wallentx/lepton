@@ -17,6 +17,10 @@ function list_live_android_games()
 {
     (source "${LEPTON_DIR}/liblepton.sh"; list_live_android_games "$1")
 }
+function find_steam_app_dir()
+{
+    (source "${LEPTON_DIR}/liblepton.sh"; find_steam_app_dir "$1")
+}
 
 _lepton_completions()
 {
@@ -73,12 +77,18 @@ _lepton_completions()
     # Determine the apk if there are multiple
     if (( "${#COMP_WORDS[@]}" == 4 )) && [[ "${COMP_WORDS[1]}" == "start" ]]; then
         GAME=$(echo "$3" | sed "s|\\\\||g")
+        # Strip the quotes list_android_games puts around names
+        GAME="${GAME#\"}"
+        GAME="${GAME%\"}"
         if [[ "${GAME}" != *".apk" ]]; then
-            while IFS= read -r app; do
-                COMPREPLY+=( "$(basename "$app")" )
-            done < <(
-                compgen -f -- "${HOME}/.local/share/Steam/steamapps/common/${GAME}/" | grep '\.apk$'
-            )
+            local GAME_DIR
+            if GAME_DIR="$(find_steam_app_dir "${GAME}" 2>/dev/null)"; then
+                while IFS= read -r app; do
+                    COMPREPLY+=( "$(basename "$app")" )
+                done < <(
+                    compgen -f -- "${GAME_DIR}/" | grep '\.apk$'
+                )
+            fi
         fi
         return
     fi
