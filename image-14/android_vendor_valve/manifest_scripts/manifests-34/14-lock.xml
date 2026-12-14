@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Lock the branch-tracking Waydroid projects of 02-waydroid.xml to their current commits;
+       upstream keeps the branch they were taken from. AOSP projects already point at the fixed
+       android-14.0.0_r75 tag. To update a pin, change its revision. -->
+  <extend-project name="WayDroid/android_external_alsa-lib" path="external/alsa-lib" revision="8a1eff33a2430b29ea2fc11f32a0a349e90c1c93" upstream="refs/heads/lineage-17.1" />
+  <extend-project name="WayDroid/android_external_alsa-plugins" path="external/alsa-plugins" revision="fcc0a2c3002ab0e68694896ded9c76dcd4cc1352" upstream="refs/heads/lineage-17.1" />
+  <extend-project name="WayDroid/android_external_libsndfile" path="external/libsndfile" revision="a98ebd6db43760db0130997e3b0141e00222d582" upstream="refs/heads/lineage-17.1" />
+  <extend-project name="WayDroid/android_external_pulseaudio" path="external/pulseaudio" revision="c680b1eec38d618062c0e903cbeacda37297a0b2" upstream="refs/heads/lineage-17.1" />
+  <extend-project name="WayDroid/android_external_mesa3d" path="external/mesa" revision="a6685db972baaa1484b91bffdd9e9dc07942fd9f" upstream="refs/heads/lineage-18.1" />
+  <extend-project name="WayDroid/android_external_libdrm" path="external/libdrm" revision="6bfcfc725fbe0ece0918535556d61ee567b1ffff" upstream="refs/heads/lineage-18.1" />
+  <extend-project name="WayDroid/android_hardware_intel_common_libva" path="hardware/intel/common/libva" revision="7eb6c64173dc69b7dc484af3c6964ab05a47e466" upstream="refs/heads/lineage-18.1" />
+</manifest>
