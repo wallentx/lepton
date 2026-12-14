@@ -40,10 +40,10 @@ pushd "${IMAGE_DIR}/output" >/dev/null
 
     REPO_SYNC_ARGS=
     if [[ "$IS_CI" == "true" ]]; then
-        REPO_SYNC_ARGS="--current-branch --no-tags --no-clone-bundle --jobs-network=16 --jobs-checkout=$(nproc)"
+        REPO_SYNC_ARGS="--current-branch --no-tags --no-clone-bundle"
     fi
 
-    if ! ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty --jobs-network=4 --jobs-checkout=$(nproc); then
-        ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j1 --jobs-network=1 --jobs-checkout=$(nproc)
+    if ! ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j$(nproc); then
+        ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j1
     fi
 popd >/dev/null
