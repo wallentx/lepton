@@ -19,5 +19,5 @@ if [[ " $@ " == *" --update "* ]]; then
     "${BUILDSCRIPTS_DIR}/container.sh" "/workspace/buildscripts/update_repositories.sh"
 fi
 
-"${BUILDSCRIPTS_DIR}/container.sh" "/workspace/buildscripts/build_image.sh" && \
+"${BUILDSCRIPTS_DIR}/container.sh" "/workspace/buildscripts/build_image.sh" --ci && \
 "${BUILDSCRIPTS_DIR}/package_rootfs.sh"

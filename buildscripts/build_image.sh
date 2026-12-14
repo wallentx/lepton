@@ -9,7 +9,14 @@ source "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )/com
 
 require_container
 
-if [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]]; then
+IS_CI=false
+if [[ "${1:-}" == "--ci" ]]; then
+    source ~/.bashrc
+    IS_CI=true
+    shift
+fi
+
+if [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]] || [[ "${IS_CI}" != "false" ]]; then
 	echo "Android source checkout not found, automatically running 'update_repositories.sh'"
 	"${BUILDSCRIPTS_DIR}/update_repositories.sh" "$@"
 fi
@@ -17,13 +24,6 @@ fi
 # Android loves to strip, if you aren't a fan of stripping,
 # uncomment this line to make it stop.
 # cp "${BUILDSCRIPTS_DIR}/strip-stub.sh" "${IMAGE_DIR}/output/build/soong/scripts/strip.sh"
-
-IS_CI=false
-if [[ "${1:-}" == "--ci" ]]; then
-    source ~/.bashrc
-    IS_CI=true
-    shift
-fi
 
 pushd "${IMAGE_DIR}/output" >/dev/null
     # Copy in vendored projects
