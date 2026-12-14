@@ -43,7 +43,7 @@ pushd "${IMAGE_DIR}/output" >/dev/null
         REPO_SYNC_ARGS="--current-branch --no-tags --no-clone-bundle"
     fi
 
-    if ! ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j$(nproc); then
-        ${REPO} sync $REPO_SYNC_ARGS --force-sync --force-checkout --force-remove-dirty -j1
+    if ! ${REPO} sync $REPO_SYNC_ARGS --optimized-fetch --force-sync --force-checkout --force-remove-dirty -j$(nproc); then
+        ${REPO} sync $REPO_SYNC_ARGS --optimized-fetch --force-sync --force-checkout --force-remove-dirty -j1
     fi
 popd >/dev/null
