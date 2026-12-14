@@ -25,6 +25,11 @@ fi
 # uncomment this line to make it stop.
 # cp "${BUILDSCRIPTS_DIR}/strip-stub.sh" "${IMAGE_DIR}/output/build/soong/scripts/strip.sh"
 
+# Build switches of this image (BUILD_ENV in image.conf)
+if (( ${#BUILD_ENV[@]} )); then
+    export "${BUILD_ENV[@]}"
+fi
+
 pushd "${IMAGE_DIR}/output" >/dev/null
     # Copy in vendored projects
     "${BUILDSCRIPTS_DIR}/copy_vendored_projects.sh"
