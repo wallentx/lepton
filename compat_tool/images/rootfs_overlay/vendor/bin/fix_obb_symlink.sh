@@ -1,8 +1,13 @@
 #!/system/bin/sh
 
 APP_ID=$1
+# Optional: the app's install directory, if the caller already knows it.
+# Saves a slow `pm path` round trip through the package manager.
+APP_PATH="$2"
 
-APP_PATH="$(pm path ${APP_ID} | sed "s/^package://g" | sed "s/\/base.apk$//g")";
+if [[ -z "${APP_PATH}" ]]; then
+    APP_PATH="$(pm path ${APP_ID} | sed "s/^package://g" | sed "s/\/base.apk$//g")";
+fi
 
 local OBB_INNER_PATH="${APP_PATH}"
 

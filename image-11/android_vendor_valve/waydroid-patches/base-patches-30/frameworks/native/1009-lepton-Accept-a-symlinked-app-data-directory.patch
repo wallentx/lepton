@@ -1,0 +1,81 @@
+From b7df5381dfbf70af0976419a6c01ea3ed02d8acc Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 17:35:31 +0000
+Subject: [PATCH] lepton: Accept a symlinked app data directory.
+
+The CE data directory of the app Lepton runs (/data/data/<package>) is a
+symlink to the app's persistent data on the host. Lepton creates it before
+the package manager starts, so on the app's first launch also before the app
+is installed.
+
+installd can neither prepare it, since it is not a directory, nor destroy it
+without deleting the persistent data, since deleting the directory follows the
+symlink. Yet the package manager prepares the app data on every boot and when
+installing the app, and destroys it at boot while the app is not installed.
+Newer versions also destroy and recreate it when preparing it fails (Android 11
+only logs an error for apps that are not system apps), which replaces the
+symlink with an empty directory.
+
+Accept such a symlink as the app's data directory: leave it alone when
+creating the app data (and still return the inode of the directory it points
+to), and when destroying it.
+---
+ cmds/installd/InstalldNativeService.cpp | 28 +++++++++++++++++++++++--
+ 1 file changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/cmds/installd/InstalldNativeService.cpp b/cmds/installd/InstalldNativeService.cpp
+index a1c424edcf..129ef94fe8 100644
+--- a/cmds/installd/InstalldNativeService.cpp
++++ b/cmds/installd/InstalldNativeService.cpp
+@@ -450,6 +450,16 @@ binder::Status InstalldNativeService::createAppDataBatched(
+     return ok();
+ }
+ 
++// lepton: The CE data directory of the app Lepton runs is a symlink to the
++// app's persistent data on the host, which Lepton creates before the package
++// manager starts. Accept it as the app's data directory as it is: preparing it
++// would fail, since it is not a directory, and destroying it would follow it and
++// delete the persistent data.
++static bool is_app_data_symlink(const std::string& path) {
++    struct stat st{};
++    return lstat(path.c_str(), &st) == 0 && S_ISLNK(st.st_mode);
++}
++
+ binder::Status InstalldNativeService::createAppData(const std::unique_ptr<std::string>& uuid,
+         const std::string& packageName, int32_t userId, int32_t flags, int32_t appId,
+         const std::string& seInfo, int32_t targetSdkVersion, int64_t* _aidl_return) {
+@@ -473,7 +483,18 @@ binder::Status InstalldNativeService::createAppData(const std::unique_ptr<std::s
+         cacheGid = uid;
+     }
+ 
+-    if (flags & FLAG_STORAGE_CE) {
++    if ((flags & FLAG_STORAGE_CE) &&
++            is_app_data_symlink(create_data_user_ce_package_path(uuid_, userId, pkgname))) {
++        // lepton: Only return the inode of the directory it points to, like below
++        // (get_path_inode follows the symlink).
++        if (_aidl_return != nullptr) {
++            ino_t result;
++            if (get_path_inode(create_data_user_ce_package_path(uuid_, userId, pkgname),
++                               &result) == 0) {
++                *_aidl_return = static_cast<uint64_t>(result);
++            }
++        }
++    } else if (flags & FLAG_STORAGE_CE) {
+         auto path = create_data_user_ce_package_path(uuid_, userId, pkgname);
+         bool existing = (access(path.c_str(), F_OK) == 0);
+ 
+@@ -725,7 +746,10 @@ binder::Status InstalldNativeService::destroyAppData(const std::unique_ptr<std::
+     binder::Status res = ok();
+     if (flags & FLAG_STORAGE_CE) {
+         auto path = create_data_user_ce_package_path(uuid_, userId, pkgname, ceDataInode);
+-        if (delete_dir_contents_and_dir(path) != 0) {
++        // lepton: Keep the symlink to the app's persistent data, see
++        // is_app_data_symlink(). The package manager also destroys the app data
++        // at boot when the app isn't installed yet, i.e. on its first launch.
++        if (!is_app_data_symlink(path) && delete_dir_contents_and_dir(path) != 0) {
+             res = error("Failed to delete " + path);
+         }
+     }
+-- 
+2.34.1
+

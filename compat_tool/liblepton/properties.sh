@@ -123,6 +123,8 @@ function setup_props()
     # Set logcat to use a specific buffer size (useful when debugging)
     props_echo "ro.logd.size=${LEPTON_LOGCAT_BUFFER_SIZE:-256K}"
     props_echo "ro.logd.filter=disable"
+    # Don't log the kernel dmesg in logcat (we don't mount it anyways in a normal launch)
+    props_echo "ro.logd.kernel=false"
 
     # Perhaps someday enable iorapd for I/O prefetching on apps
     # NOTE: In my testing, iorapd is so slow to start, we have to wait an extra 400ms
@@ -146,6 +148,17 @@ function setup_props()
 
     # Disable boot animation
     props_echo "debug.sf.nobootanimation=1"
+
+    # Don't let SurfaceFlinger prime its RenderEngine shader cache at boot.
+    # Lepton boots on every launch and SurfaceFlinger rarely does client
+    # composition (the hwcomposer forwards app buffers to the host), so this
+    # work is wasted. It is also on the critical path: RenderEngine runs the
+    # priming on its thread, SystemUI's Application.onCreate blocks on
+    # SurfaceControl.getGPUContextPriority() (which queues behind it), and
+    # SurfaceFlinger::bootFinished() waits for it. In the Android 14 sysbake it
+    # took 23s ("Shader cache generated 120 shaders in 23457 ms"), got SystemUI
+    # killed for an ANR, and delayed boot_completed by about as much.
+    props_echo "service.sf.prime_shader_cache=0"
 
     props_echo "waydroid.host.user=$(id -u -n)"
     # In Lepton $USER:$GROUP is mapped to 0:0 since we run in a unprivileged "single-user" mode.

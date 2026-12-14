@@ -1,0 +1,81 @@
+From b2c9b7afe438cc577a07cd9c2d2ea0fdeced6f20 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 18:12:49 +0000
+Subject: [PATCH] lepton: Link the app's .apk into the install session instead
+ of copying it.
+
+The .apk of the app Lepton runs is mounted at /data/steam_app/base.apk.
+Once the app is installed, Lepton removes the package manager's copy of
+it again and mounts /data/steam_app over the app's install directory, so
+copying the .apk into the session only costs time, a lot of it for big
+games.
+
+So when an .apk written to a session comes from /data/steam_app/, stage
+a symlink to it instead of a copy. The package manager parses the .apk,
+extracts its native libraries and compiles it through the symlink, which
+ends up in the app's install directory, where Lepton removes it.
+---
+ .../server/pm/PackageInstallerSession.java    | 40 +++++++++++++++++++
+ 1 file changed, 40 insertions(+)
+
+diff --git a/services/core/java/com/android/server/pm/PackageInstallerSession.java b/services/core/java/com/android/server/pm/PackageInstallerSession.java
+index 94a13f9..028fdb1 100644
+--- a/services/core/java/com/android/server/pm/PackageInstallerSession.java
++++ b/services/core/java/com/android/server/pm/PackageInstallerSession.java
+@@ -966,6 +966,31 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
+         return fd.getRevocableFileDescriptor();
+     }
+ 
++    // lepton: The .apk of the app Lepton runs is mounted at /data/steam_app/base.apk,
++    // and once the app is installed, Lepton mounts /data/steam_app over its install
++    // directory. So when the .apk comes from there, stage a symlink to it instead of
++    // a copy, which takes long for big games. The package manager reads the .apk
++    // through it (parsing, extracting native libraries, compiling), and Lepton
++    // removes it again after the installation.
++    private static final String LEPTON_APP_DIR = "/data/steam_app/";
++
++    private static boolean linkLeptonAppApk(ParcelFileDescriptor incomingFd, long lengthBytes,
++            File target) {
++        try {
++            final String path = Os.readlink("/proc/self/fd/" + incomingFd.getFd());
++            final StructStat st = Os.fstat(incomingFd.getFileDescriptor());
++            if (!path.startsWith(LEPTON_APP_DIR) || !OsConstants.S_ISREG(st.st_mode)
++                    || lengthBytes != st.st_size) {
++                return false;
++            }
++            Os.symlink(path, target.getAbsolutePath());
++            return true;
++        } catch (ErrnoException e) {
++            Slog.w(TAG, "Failed to link the app's .apk, copying it instead", e);
++            return false;
++        }
++    }
++
+     private ParcelFileDescriptor doWriteInternal(String name, long offsetBytes, long lengthBytes,
+             ParcelFileDescriptor incomingFd) throws IOException {
+         // Quick sanity check of state, and allocate a pipe for ourselves. We
+@@ -998,6 +1023,21 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
+                 Binder.restoreCallingIdentity(identity);
+             }
+ 
++            // lepton: See linkLeptonAppApk().
++            if (incomingFd != null && offsetBytes == 0
++                    && linkLeptonAppApk(incomingFd, lengthBytes, target)) {
++                IoUtils.closeQuietly(incomingFd);
++                synchronized (mLock) {
++                    if (PackageInstaller.ENABLE_REVOCABLE_FD) {
++                        mFds.remove(fd);
++                    } else {
++                        bridge.forceClose();
++                        mBridges.remove(bridge);
++                    }
++                }
++                return null;
++            }
++
+             ParcelFileDescriptor targetPfd = openTargetInternal(target.getAbsolutePath(),
+                     O_CREAT | O_WRONLY, 0644);
+             Os.chmod(target.getAbsolutePath(), 0644);
+-- 
+2.34.1
+

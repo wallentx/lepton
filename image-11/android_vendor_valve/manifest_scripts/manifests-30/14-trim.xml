@@ -193,4 +193,7 @@
   <remove-project name="platform/tools/external_updater" />
   <remove-project name="platform/tools/ndkports" />
   <remove-project name="platform/tools/repohooks" />
+
+  <!-- Apps that the product lists but RemovePackages already overrides (no image change) -->
+  <remove-project name="LineageOS/android_packages_apps_SecureElement" />
 </manifest>

@@ -1,0 +1,66 @@
+From 63f17a1ed3fc469ec0cdef960dc3bccb1c2ee054 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Mon, 14 Dec 2026 01:40:00 +0200
+Subject: [PATCH] lepton: Restart what a process was started for when it fails
+ to attach.
+
+A new process that doesn't attach to the ActivityManager within
+PROC_START_TIMEOUT (10 seconds) gets killed with "start timeout", and
+what it was started for is given up on: the services waiting for it are
+brought down ("Forcing bringing down service"), and the activity waiting
+for it is left without a process until something else happens to resume
+it.
+
+On Lepton this happens now and then while booting, among others to the
+home activity's process. Until now the compat tool worked around it by
+watching logcat for these messages and starting the components again
+with `am start`.
+
+Do that here instead: restart the services like ones whose process died,
+with the usual restart backoff, and resume the top activity, which starts
+a new process for it if it was waiting for the one that timed out.
+---
+ .../core/java/com/android/server/am/ActiveServices.java   | 8 +++++++-
+ .../com/android/server/am/ActivityManagerService.java     | 4 ++++
+ 2 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/am/ActiveServices.java b/services/core/java/com/android/server/am/ActiveServices.java
+index 7fcf2dc..6f08028 100644
+--- a/services/core/java/com/android/server/am/ActiveServices.java
++++ b/services/core/java/com/android/server/am/ActiveServices.java
+@@ -3831,10 +3831,16 @@ public final class ActiveServices {
+             if ((proc.uid == sr.appInfo.uid
+                     && proc.processName.equals(sr.processName))
+                     || sr.isolatedProc == proc) {
+-                Slog.w(TAG, "Forcing bringing down service: " + sr);
+                 sr.isolatedProc = null;
+                 mPendingServices.remove(i);
+                 i--;
++                // lepton: Restart the service in a new process, like one whose process
++                // died, instead of giving up on it.
++                Slog.w(TAG, "Restarting service whose process failed to attach: " + sr);
++                if (scheduleServiceRestartLocked(sr, false /* allowCancel */)) {
++                    continue;
++                }
++                Slog.w(TAG, "Forcing bringing down service: " + sr);
+                 bringDownServiceLocked(sr);
+             }
+         }
+diff --git a/services/core/java/com/android/server/am/ActivityManagerService.java b/services/core/java/com/android/server/am/ActivityManagerService.java
+index fd921a4..67d6591 100644
+--- a/services/core/java/com/android/server/am/ActivityManagerService.java
++++ b/services/core/java/com/android/server/am/ActivityManagerService.java
+@@ -5101,6 +5101,10 @@ public class ActivityManagerService extends IActivityManager.Stub
+                 Slog.w(TAG, "Unattached app died before broadcast acknowledged, skipping");
+                 skipPendingBroadcastLocked(pid);
+             }
++            // lepton: Start the top activity again if it was waiting for this process (e.g.
++            // the home activity at boot), which starts a new process for it, instead of
++            // leaving it waiting for this one forever.
++            mAtmInternal.resumeTopActivities(false /* scheduleIdle */);
+         } else {
+             Slog.w(TAG, "Spurious process start timeout - pid not known for " + app);
+         }
+-- 
+2.43.0
+

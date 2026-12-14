@@ -89,7 +89,6 @@
   <extend-project name="LineageOS/android_packages_apps_KeyChain" path="packages/apps/KeyChain" revision="f98bfe92cfee4a1b23b4d57372e133beb9a6e8b3" upstream="refs/heads/lineage-18.1" />
   <extend-project name="LineageOS/android_hardware_libhardware" path="hardware/libhardware" revision="90e3ce2014c258736729a8da929f76d50dc19255" upstream="refs/heads/lineage-18.1" />
   <extend-project name="LineageOS/android_packages_apps_Nfc" path="packages/apps/Nfc" revision="7a88b68f594da51d53ee317a455ef2f095cf3042" upstream="refs/heads/lineage-18.1" />
-  <extend-project name="LineageOS/android_packages_apps_SecureElement" path="packages/apps/SecureElement" revision="57ba8db9d456de7ce36303676d5238021c96be50" upstream="refs/heads/lineage-18.1" />
   <extend-project name="LineageOS/android_packages_apps_Stk" path="packages/apps/Stk" revision="642461c6ccb16a568bdaeb46651160697983b3ee" upstream="refs/heads/lineage-18.1" />
   <extend-project name="LineageOS/android_packages_apps_StorageManager" path="packages/apps/StorageManager" revision="1b09d216a30621f269bcd137148cc0f6292ce7f0" upstream="refs/heads/lineage-18.1" />
   <extend-project name="LineageOS/android_packages_apps_Tag" path="packages/apps/Tag" revision="0f19c27d542203da339e58dee11cf2f3b9309af0" upstream="refs/heads/lineage-18.1" />

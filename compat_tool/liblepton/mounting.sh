@@ -49,15 +49,21 @@ function setup_mounts()
         BASE_APK=base.apk
         APP_APK_DIR="$(dirname "$(get_apk_path)")"
         if [[ -n "${APP_APK_DIR}" ]]; then
-            # Annoyingly, we need to rename our `.apk` to `base.apk`, since Appdome expects that.
+            # Annoyingly, our `.apk` needs to be called `base.apk`, since Appdome expects that.
             # Android always does this, but Android is also totally okay with loading a random
             # `.apk` name.
             mapfile -t APKS < <(compgen -G "${APP_APK_DIR}/*.apk" || true)
-            for APK in "${APKS[@]}"; do
-                if [[ "$(extract_app_id "${APK}")" == "${APP_ID}" ]]; then
-                    BASE_APK="$(lepton_basename "${APK}")"
-                fi
-            done
+            if (( ${#APKS[@]} == 1 )); then
+                # APP_APK_DIR is the directory of the app's .apk, so if it's the
+                # only one there, no need to run apk_extractor on it again.
+                BASE_APK="$(lepton_basename "${APKS[0]}")"
+            else
+                for APK in "${APKS[@]}"; do
+                    if [[ "$(extract_app_id "${APK}")" == "${APP_ID}" ]]; then
+                        BASE_APK="$(lepton_basename "${APK}")"
+                    fi
+                done
+            fi
         fi
     else
         APP_APK_DIR="$(get_baked_app_data_dir)/app_lowerdir"
@@ -110,17 +116,6 @@ function setup_mounts()
         mkdir -p "${DATA_OVERLAY_UPPERDIR}"
         mkdir -p "${DATA_WORKDIR}"
         podman_cmdline -v "${BAKED_SYSTEM_DATA_DIR}:/data:O,upperdir=${DATA_OVERLAY_UPPERDIR},workdir=${DATA_WORKDIR}"
-
-        # The data overlay is kept between launches, so it still contains the
-        # /data/data/<app id> symlink to the persistent data path from the last
-        # launch. PackageManager fails to prepare the app data dir at boot if it
-        # is a symlink. Android 11 only logs an error, but newer versions try to
-        # recover by destroying and recreating the app data dir, which replaces
-        # our symlink with an empty directory. Remove the symlink before boot and
-        # recreate it after boot, see link_app_data_commands.
-        if is_app && [[ -L "${DATA_OVERLAY_UPPERDIR}/data/$(get_app_id)" ]]; then
-            rm -f "${DATA_OVERLAY_UPPERDIR}/data/$(get_app_id)"
-        fi
 
         # We need to mount this dir for dev contexts/*.apk contexts
         mkdir -p "${LEPTON_DATA_DIR}"
@@ -188,6 +183,23 @@ function setup_mounts()
         mkdir -p "${APP_WORKDIR}"
         mkdir -p "${APP_OVERLAY_UPPERDIR}"
         podman_cmdline -v "${APP_APK_DIR}:/${APP_MOUNT_TARGET#/}:O,upperdir=${APP_OVERLAY_UPPERDIR},workdir=${APP_WORKDIR}"
+
+        # Mount our `.apk` as `base.apk` (see above). Renaming it in the overlay
+        # would copy the whole file into the upper dir.
+        if is_app && [[ "${BASE_APK}" != "base.apk" ]]; then
+            podman_mount_entry "${APP_APK_DIR}/${BASE_APK}" "/${APP_MOUNT_TARGET#/}/base.apk" ro
+        fi
+
+        # The install dir of a baked app is known up front, so mount the enabled vulkan
+        # layers into its libdir right away. (Unbaked apps get them mounted by the
+        # post-install steps of `cmd package install`.) Mounted from the launch script
+        # instead, the app only saw the empty files underneath on Android 14.
+        if is_app_baked; then
+            local LAYER_PATH
+            for LAYER_PATH in "${ENABLED_VULKAN_LAYER_PATHS[@]}"; do
+                podman_mount_entry "${LAYER_PATH}" "/${APP_MOUNT_TARGET#/}/lib/arm64/$(lepton_basename "${LAYER_PATH}")" ro
+            done
+        fi
     fi
 
     if [[ -n "${LEPTON_MOUNT_OBB_DIR:-}" ]]; then
@@ -273,59 +285,97 @@ function generate_app_launch_rc()
         APP_MOUNT_TARGET="$(get_app_mount_dir)"
     fi
 
+    # Our `.apk` is mounted as `base.apk` (see setup_mounts). Hide the other `.apk`s
+    # (including the original one) in the overlay, since they end up in the app's
+    # install dir, where the package manager would take them for further base APKs
+    # of the app on the next boot and fail to parse it. (This only creates whiteouts
+    # in the upper dir, which are part of the bake.)
     if ! is_app_baked && [[ "${BASE_APK}" != "base.apk" ]]; then
         println "on early-init" >>"${APP_LAUNCH_RC}"
-        println "    exec -- /system/bin/sh -c \"mv \"/${APP_MOUNT_TARGET#/}/${BASE_APK}\" \"/${APP_MOUNT_TARGET#/}/base.apk\"\"" >>"${APP_LAUNCH_RC}"
         println "    exec -- /system/bin/sh -c \"find \"/${APP_MOUNT_TARGET#/}\" -name '*.apk' -a ! -name 'base.apk' -type f -exec rm -f {} +\"" >>"${APP_LAUNCH_RC}"
-    fi
-
-    if ! is_app || is_app_baked; then
-        println "on property:sys.boot_completed=1" >>"${APP_LAUNCH_RC}"
-        println "    exec -- /system/bin/cmd lepton mount_vulkan_layers" >>"${APP_LAUNCH_RC}"
     fi
 
     # Only do this if we actually have an app we're trying to launch
     if is_app; then
-        println "on property:sys.boot_completed=1 && property:ro.lepton.app_baked=1" >>"${APP_LAUNCH_RC}"
+        # Point /data/data/<app id> at the app's persistent data before the package
+        # manager starts (every boot, in case the path moved). installd accepts the
+        # symlink as the app's data directory from then on, also when the app gets
+        # installed (lepton patch "Accept a symlinked app data directory" in
+        # frameworks/native).
+        println "on post-fs-data" >>"${APP_LAUNCH_RC}"
+        println "    exec -- /system/bin/sh -c \"$(link_app_data_commands)\"" >>"${APP_LAUNCH_RC}"
 
-        # If the app is not baked, continue_boot_after_bake links the app data
-        # before setting ro.lepton.app_baked, otherwise do it here.
+        # The launch steps run from one script with exec_background. With a plain
+        # `exec` per step, init's main loop would be blocked for the whole sequence
+        # while the game starts: no other property triggers, and no ctl.start /
+        # ctl.interface_start (e.g. lazy HALs, idmap2d) are handled in the meantime.
+        local HOST_APP_LAUNCH_SCRIPT="$(prefix "${1:-}")/lepton_app_launch.sh"
+        local CONTAINER_APP_LAUNCH_SCRIPT="/vendor/bin/lepton_app_launch.sh"
+        local APP_ID="$(get_app_id)"
+
+        # For a baked app we already know where the package manager installed it
+        # (its codePath, which is where its overlay gets mounted), so nothing below
+        # needs to ask `pm path` for it.
+        local APP_DIR=""
         if is_app_baked; then
-            println "    exec -- /system/bin/sh -c \"$(link_app_data_commands)\"" >>"${APP_LAUNCH_RC}"
+            APP_DIR="/${APP_MOUNT_TARGET#/}"
+            APP_DIR="${APP_DIR%/}"
         fi
 
-        # Make sure the obb symlink is in order.
-        local APP_ID="$(get_app_id)"
-        println "    exec -- /vendor/bin/fix_obb_symlink.sh \"${APP_ID}\"" >>"${APP_LAUNCH_RC}"
+        {
+            println "#!/system/bin/sh"
+            println "# Generated by lepton (generate_app_launch_rc)"
+
+            # The app must only be started once the primary storage is mounted, so
+            # that it sees it as mounted from the start (getExternalStorageState(),
+            # getExternalFilesDir(), which OpenXR/OpenVR rely on for their paths).
+            # StorageManagerService sets this property right before it broadcasts
+            # the state change, after MediaProvider has processed it. It only gets
+            # mounted after boot_completed, so wait for it in the background while
+            # preparing everything else.
+            println "/system/bin/waitforprop -t 10 lepton.primary_storage_state mounted &"
+
+            # Make sure the obb symlink is in order.
+            println "/vendor/bin/fix_obb_symlink.sh \"${APP_ID}\" \"${APP_DIR}\" &"
+
+            # Settings for the vulkan layers (gpu_debug_app etc.), which must be in
+            # place before the app process starts.
+            println "/system/bin/sh /vendor/share/vulkan_layer_setup.sh &"
+
+            println "wait"
+        } >"${HOST_APP_LAUNCH_SCRIPT}"
 
         # Add install commands for vulkan layers
         local HOST_LAYER_INSTALL_SCRIPT="$(prefix "${1:-}")/vulkan_layer_setup.sh"
         local CONTAINER_LAYER_INSTALL_SCRIPT="/vendor/share/vulkan_layer_setup.sh"
         generate_vulkan_settings_script > "${HOST_LAYER_INSTALL_SCRIPT}"
         chmod 0755 "${HOST_LAYER_INSTALL_SCRIPT}"
-        println "    exec -- /system/bin/sh ${CONTAINER_LAYER_INSTALL_SCRIPT}" >>"${APP_LAUNCH_RC}"
         podman_mount_entry "${HOST_LAYER_INSTALL_SCRIPT}" "${CONTAINER_LAYER_INSTALL_SCRIPT}" ro,U
-
-        # Wait for storage to be mounted
-        println "    exec -- /system/bin/timeout 10 /system/bin/logcat -e \"End Intent.*android.intent.action.MEDIA_MOUNTED\" -m 1" >>"${APP_LAUNCH_RC}"
 
         if debugger_wait_enabled || strace_enabled; then
             println "Adding debugger wait to app launch"
-            println "    exec -- /system/bin/sh -c \"$(debugger_wait_commands)\"" >>"${APP_LAUNCH_RC}"
+            println "$(debugger_wait_commands)" >>"${HOST_APP_LAUNCH_SCRIPT}"
         fi
 
         # Run the actual app
-        println "    exec -- /system/bin/sh -c \"$(run_app_commands)\"" >>"${APP_LAUNCH_RC}"
+        println "$(run_app_commands)" >>"${HOST_APP_LAUNCH_SCRIPT}"
 
-        if debugger_wait_enabled || strace_enabled; then
-            if strace_enabled; then
-                println "Adding strace to app launch"
-                println "on property:ro.lepton.ready_for_debugger=true" >>"${APP_LAUNCH_RC}"
-                println "    exec -- /system/bin/sh -c \"$(strace_zygote_commands)\"" >>"${APP_LAUNCH_RC}"
-            fi
+        chmod 0755 "${HOST_APP_LAUNCH_SCRIPT}"
+        podman_mount_entry "${HOST_APP_LAUNCH_SCRIPT}" "${CONTAINER_APP_LAUNCH_SCRIPT}" ro,U
+
+        println "on property:sys.boot_completed=1 && property:ro.lepton.app_baked=1" >>"${APP_LAUNCH_RC}"
+        println "    exec_background -- /system/bin/sh ${CONTAINER_APP_LAUNCH_SCRIPT}" >>"${APP_LAUNCH_RC}"
+
+        if strace_enabled; then
+            println "Adding strace to app launch"
+            println "on property:ro.lepton.ready_for_debugger=true" >>"${APP_LAUNCH_RC}"
+            # strace only returns once the app exits, so never block init on it
+            println "    exec_background -- /system/bin/sh -c \"$(strace_zygote_commands)\"" >>"${APP_LAUNCH_RC}"
+        fi
     fi
-        chmod 0644 "${APP_LAUNCH_RC}"
-    fi
+    # Android `init` ignores .rc files that are writable by group or others
+    touch "${APP_LAUNCH_RC}"
+    chmod 0644 "${APP_LAUNCH_RC}"
     podman_mount_entry "${APP_LAUNCH_RC}" "/vendor/etc/init/$(lepton_basename "${APP_LAUNCH_RC}")" ro,U
 }
 
@@ -418,15 +468,21 @@ function generate_zygote_launch_rc()
         done
 
         if [[ -n "$(which steamvr)" ]]; then
-            podman_mount_entry "$(steamvr path)" "$(steamvr path)" rw
+            # Each `steamvr ...` call runs several processes, so ask once per path
+            local STEAMVR_PATH STEAMVR_LOGPATH STEAMVR_CONFIGPATH
+            STEAMVR_PATH="$(steamvr path)"
+            STEAMVR_LOGPATH="$(steamvr logpath)"
+            STEAMVR_CONFIGPATH="$(steamvr configpath)"
+
+            podman_mount_entry "${STEAMVR_PATH}" "${STEAMVR_PATH}" rw
             # vrclient.so hardcodes this path
-            podman_mount_entry "$(steamvr path)" "/data/steamvr/runtime" rw
-            podman_mount_entry "$(steamvr logpath)" "$(steamvr logpath)" rw
-            podman_mount_entry "$(steamvr configpath)" "$(steamvr configpath)" ro
+            podman_mount_entry "${STEAMVR_PATH}" "/data/steamvr/runtime" rw
+            podman_mount_entry "${STEAMVR_LOGPATH}" "${STEAMVR_LOGPATH}" rw
+            podman_mount_entry "${STEAMVR_CONFIGPATH}" "${STEAMVR_CONFIGPATH}" ro
 
             # vrclient falls back to /data/steamvrconfig (not mounted) when unset.
-            println "    setenv VR_CONFIG_PATH $(steamvr configpath)" >> "${ZYGOTE_LAUNCH_RC}"
-            println "    setenv VR_LOG_PATH $(steamvr logpath)" >> "${ZYGOTE_LAUNCH_RC}"
+            println "    setenv VR_CONFIG_PATH ${STEAMVR_CONFIGPATH}" >> "${ZYGOTE_LAUNCH_RC}"
+            println "    setenv VR_LOG_PATH ${STEAMVR_LOGPATH}" >> "${ZYGOTE_LAUNCH_RC}"
         fi
     fi
 
@@ -739,20 +795,15 @@ function ensure_permissions_ok()
     fi
 }
 
-# Point /data/data/<app id> at the persistent data path. This must happen after
-# PackageManager prepared the app data dir during boot, since it can't handle
-# a symlink there.
+# Point /data/data/<app id> at the persistent data path of the app, see
+# generate_app_launch_rc.
 function link_app_data_commands()
 {
-    print "rm -rf /data/data/$(get_app_id); ln -s ${STEAM_COMPAT_DATA_PATH}/internal/$(get_app_id) /data/data/$(get_app_id)"
+    print "rm -rf /data/data/$(get_app_id); ln -s '${STEAM_COMPAT_DATA_PATH}/internal/$(get_app_id)' /data/data/$(get_app_id)"
 }
 
 function continue_boot_after_bake()
 {
     # Allow the launch to proceed.
-    if is_app; then
-        podman_attach sh -c "$(link_app_data_commands); setprop ro.lepton.app_baked 1"
-    else
-        podman_attach sh -c "setprop ro.lepton.app_baked 1"
-    fi
+    podman_attach sh -c "setprop ro.lepton.app_baked 1"
 }

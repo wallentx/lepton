@@ -1,0 +1,45 @@
+From 5e181f2fb6771cb5d3923ae1f8a3beecf4950dc1 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 14:40:40 +0000
+Subject: [PATCH] lepton: Put the artifacts of dex files outside of /data into
+ the dalvik-cache
+
+artd decides from /proc/mounts whether a dex file is on a read-only
+partition and its artifacts therefore belong into the dalvik-cache. In
+Lepton the rootfs is an overlay, which artd ignores, so dexopt of system
+apps fails with "Fstab entries not found". APEXes are bind mounted onto
+the writable tmpfs at /apex, so for APEX apps artd chose the APK's own
+directory and failed with EROFS when creating the oat directory. Every
+APEX app (MediaProvider, PermissionController, ExtServices, ...) thus
+ran without any dexopt artifacts, i.e. verified at runtime and
+interpreted on every start.
+
+Treat every dex file outside of /data as read-only.
+---
+ artd/artd.cc | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/artd/artd.cc b/artd/artd.cc
+index c44013b..02247a7 100644
+--- a/artd/artd.cc
++++ b/artd/artd.cc
+@@ -1270,6 +1270,16 @@ ScopedAStatus Artd::isInDalvikCache(const std::string& in_dexFile, bool* _aidl_r
+ 
+   OR_RETURN_FATAL(ValidateDexPath(in_dexFile));
+ 
++  // Lepton: The mount table doesn't tell anything about the partitions in the container. The
++  // rootfs is an overlay, which is ignored below (so system apps fail with "Fstab entries not
++  // found"), and APEXes are bind mounted from it onto a writable tmpfs at /apex (so their artifacts
++  // would go next to the read-only APKs, which fails with EROFS). Everything outside of /data is
++  // part of the read-only image, so its artifacts belong in the dalvik-cache.
++  if (!android::base::StartsWith(in_dexFile, "/data/")) {
++    *_aidl_return = true;
++    return ScopedAStatus::ok();
++  }
++
+   std::vector<FstabEntry> entries = OR_RETURN_NON_FATAL(GetProcMountsEntriesForPath(in_dexFile));
+   // The last one controls because `/proc/mounts` reflects the sequence of `mount`.
+   for (auto it = entries.rbegin(); it != entries.rend(); it++) {
+-- 
+2.34.1
+

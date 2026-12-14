@@ -1,7 +1,27 @@
 ##!/bin/bash
 
+# setup_container fills these in once for the context being started, see
+# cache_podman_ips. Every podman_ip/podman_ipv6 call used to run `podman inspect`
+# (12 times during a launch); the value doesn't change while we're starting.
+LEPTON_IP_CONTEXT=""
+LEPTON_IP=""
+LEPTON_IP6=""
+
+function cache_podman_ips()
+{
+    LEPTON_IP_CONTEXT=""
+    LEPTON_IP="$(podman_ip)"
+    LEPTON_IP6="$(podman_ipv6)"
+    LEPTON_IP_CONTEXT="${LEPTON_CONTEXT}"
+}
+
 function podman_ip()
 {
+    if [[ -n "${LEPTON_IP_CONTEXT}" && "${LEPTON_IP_CONTEXT}" == "${1:-${LEPTON_CONTEXT}}" ]]; then
+        print "${LEPTON_IP}"
+        return
+    fi
+
     local PODMAN_IP="$(podman inspect -f '{{ index .Config.Labels "IP" }}' "lepton-${1:-${LEPTON_CONTEXT}}" 2>/dev/null || true)"
     if [[ -n "${PODMAN_IP}" ]]; then
         print "${PODMAN_IP}"
@@ -39,6 +59,11 @@ function podman_subnet()
 function podman_ipv6()
 {
     if [[ ! -d /proc/sys/net/ipv6 ]]; then
+        return 0
+    fi
+
+    if [[ -n "${LEPTON_IP_CONTEXT}" && "${LEPTON_IP_CONTEXT}" == "${1:-${LEPTON_CONTEXT}}" ]]; then
+        print "${LEPTON_IP6}"
         return 0
     fi
 

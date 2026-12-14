@@ -77,9 +77,11 @@ function get_vulkan_layer_id()
 
     local -a CANDIDATES
     # 1) See if we can get the layer name from vulkan layer json's
+    # (Only the files that mention the layer's file name at all can match, so
+    # don't run jq on all of them.)
     mapfile -t CANDIDATES < <(
-        find /usr/share/vulkan -name '*.json' -type f -print0 2>/dev/null |
-            xargs -0 jq -r --arg LAYER_PATH "${LAYER_PATH##*/}" '
+        grep -rlZF --include='*.json' -e "${LAYER_PATH##*/}" /usr/share/vulkan 2>/dev/null |
+            xargs -0 -r jq -r --arg LAYER_PATH "${LAYER_PATH##*/}" '
                 .. | objects
                 | select(.library_path? | type == "string" and endswith($LAYER_PATH))
                 | .name?
@@ -223,23 +225,25 @@ EOF
 
     # Set the target application as the "GPU debug app", which enables our vulkan
     # layers for only that application.  Then emit our concatenated list of layer IDs to load.
+    # `cmd_real settings` is what `settings` ends up running, minus starting two
+    # shells (settings, then lepton's `cmd` wrapper) per setting.
     if [[ "${#ENABLED_VULKAN_LAYER_IDS[@]}" -gt 0 ]]; then
         cat <<-EOF
-settings put global gpu_debug_app \$(getprop lepton.active_app_id);
-settings put global enable_gpu_debug_layers 1;
-settings put global gpu_debug_layers $(colon_path_list "${ENABLED_VULKAN_LAYER_IDS[@]}")
+cmd_real settings put global gpu_debug_app \$(getprop lepton.active_app_id);
+cmd_real settings put global enable_gpu_debug_layers 1;
+cmd_real settings put global gpu_debug_layers $(colon_path_list "${ENABLED_VULKAN_LAYER_IDS[@]}")
 EOF
     fi
 
     if [[ "${#ENABLED_VULKAN_LAYER_GLES_NAMES[@]}" -gt 0 ]]; then
         cat <<-EOF
-settings put global gpu_debug_layers_gles $(colon_path_list "${ENABLED_VULKAN_LAYER_GLES_NAMES[@]}")
+cmd_real settings put global gpu_debug_layers_gles $(colon_path_list "${ENABLED_VULKAN_LAYER_GLES_NAMES[@]}")
 EOF
     fi
 
     if [[ "${#ENABLED_VULKAN_LAYER_APP_IDS[@]}" -gt 0 ]]; then
         cat <<-EOF
-settings put global gpu_debug_layer_app $(colon_path_list "${ENABLED_VULKAN_LAYER_APP_IDS[@]}")
+cmd_real settings put global gpu_debug_layer_app $(colon_path_list "${ENABLED_VULKAN_LAYER_APP_IDS[@]}")
 EOF
     fi
 }

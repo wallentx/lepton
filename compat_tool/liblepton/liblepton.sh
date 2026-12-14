@@ -134,6 +134,9 @@ function setup_container()
 {
     cleanup_container
 
+    # Look up the container's addresses once, they are needed all over the setup
+    cache_podman_ips
+
     # Mount in vulkan layers, if requested by certain environment variables
     enable_vulkan_layers
 
@@ -257,40 +260,8 @@ function start_container()
     ) &
     WAIT_BOOT_PID="$!"
 
-    (
-        while [[ -z "$(podman_attach pidof logd)" ]]; do
-            sleep 1
-        done
-        # Check if CryptKeeper failed to start (bug!)
-        logcat_container "${CONTEXT}" | grep --line-buffered "Killing.*CryptKeeper.*start timeout" |
-            while IFS= read -r line; do
-                podman_attach am start -n com.android.settings/.CryptKeeper
-            done
-    ) &
-    START_WORKAROUND_PID="$!"
-
-    (
-        while [[ -z "$(podman_attach pidof logd)" ]]; do
-            sleep 1
-        done
-        # Check if a service failed to start (bug!)
-        logcat_container "${CONTEXT}" | grep --line-buffered "Forcing bringing down service" |
-            while IFS= read -r line; do
-                FAILED_SERVICE="$(printf '%s\n' "$line" |
-                    grep -o 'ServiceRecord{[^}]*}' |
-                    awk '{print $3}' |
-                    sed 's/}//')"
-
-                [[ -n "$FAILED_SERVICE" ]] &&
-                    podman_attach am start -n "${FAILED_SERVICE}"
-            done
-    ) &
-    START_WORKAROUND2_PID="$!"
-
     local BOOT_RET=0
     wait "${WAIT_BOOT_PID}" 2>/dev/null >/dev/null || BOOT_RET=$?
-    kill "${START_WORKAROUND_PID}" 2>/dev/null || true
-    kill "${START_WORKAROUND2_PID}" 2>/dev/null || true
 
     # Above 128, `wait` was interrupted by a signal (e.g. CTRL+C) and the trap
     # handler already ran: stop here, like set -e would for a plain `wait`.
@@ -308,10 +279,9 @@ function start_container()
 
     (
         # Wait 10s for app to start up, so that we can filter to only our PID's messages, if possible.
-        local T_START=$(date "+%s")
-        while [[ -z "$(guess_app_pid)" ]] && (( $(date "+%s") < ${T_START} + 10)); do
-            sleep 0.1
-        done
+        # The polling happens inside the container: one podman exec instead of up to
+        # three per try, which used to be ~25 podman calls while the game was starting.
+        guess_app_pid 10 >/dev/null
         logcat_container | tee -a "$(lepton_log_file)"
     ) &
 
@@ -460,18 +430,29 @@ function wait_for_prop()
     done
 }
 
+# Prints the PID of the app (or nothing). With an argument, waits up to that
+# many seconds for the app to start. Everything happens in one podman exec.
 function guess_app_pid()
 {
-    local PID="$(podman_attach --no-term sh -c "getprop ro.lepton.application_pid" 2>/dev/null)"
-    if [[ -n "${PID}" ]]; then
-         echo -n "${PID}"
-         return
-    fi
-    local APP_ID="$(podman_attach --no-term sh -c "getprop lepton.active_app_id" 2>/dev/null)"
-    if [[ -n "${APP_ID}" ]]; then
-         local PID=$(podman_attach --no-term sh -c "pgrep -f ${APP_ID}" | head -1 | awk '{ print $1 }')
-         echo -n "${PID}"
-    fi
+    local TRIES=$(( ${1:-0} * 10 ))
+    podman_attach --no-term sh -c '
+        tries=$1
+        while :; do
+            pid="$(getprop ro.lepton.application_pid)"
+            if [ -z "${pid}" ]; then
+                app_id="$(getprop lepton.active_app_id)"
+                if [ -n "${app_id}" ]; then
+                    pid="$(pgrep -f "${app_id}" | head -1)"
+                fi
+            fi
+            if [ -n "${pid}" ] || [ "${tries}" -le 0 ]; then
+                break
+            fi
+            tries=$((tries - 1))
+            sleep 0.1
+        done
+        echo -n "${pid}"
+    ' guess_app_pid "${TRIES}" 2>/dev/null | head -1 | awk '{ printf "%s", $1 }' || true
 }
 
 function attach_container()
@@ -561,7 +542,17 @@ function install_app()
             fi
         fi
         local INSTALL_RET=0
-        if is_steamlaunch; then
+        # Only the .apk of the container's own app is mounted at
+        # /data/steam_app/base.apk (see setup_mounts), not the ones installed into
+        # a development container (`lepton install_app`, auto_install_apps). So
+        # check that this container has an app, and that this is its .apk (APK_PATH
+        # was resolved with realpath above, so compare it to the resolved path).
+        if is_app && [[ "${APK_PATH}" == "$(realpath "$(get_apk_path)")" ]]; then
+            # Installed from there, the package manager links the .apk instead of
+            # copying it (lepton patch "Link the app's .apk into the install session
+            # instead of copying it" in frameworks/base).
+            podman_attach --no-term timeout "${INSTALL_TIMEOUT}" pm install -g /data/steam_app/base.apk || INSTALL_RET=$?
+        elif is_steamlaunch; then
             # If it's a steamlaunch we can use a shortcut:
             # Since we mount the apk folder into the container,
             # there is no streaming needed.
@@ -667,8 +658,18 @@ function kill_container()
             ;;
     esac
 
-    STOP_OUTPUT="$(podman exec -i "lepton-${CONTEXT}" /system/bin/reboot -p 2>&1 || true)"
-    STOP_OUTPUT+="$(podman stop -t 0 "lepton-${CONTEXT}" 2>&1 || true)"
+    # Nothing to stop if the container is gone or has already exited (e.g. the
+    # one left over from the last launch): that would just be two failing
+    # podman calls on every start.
+    case "${STATE}" in
+        ""|exited|stopped|removing)
+            STOP_OUTPUT=""
+            ;;
+        *)
+            STOP_OUTPUT="$(podman exec -i "lepton-${CONTEXT}" /system/bin/reboot -p 2>&1 || true)"
+            STOP_OUTPUT+="$(podman stop -t 0 "lepton-${CONTEXT}" 2>&1 || true)"
+            ;;
+    esac
 
     # Can't wait for ourselves:
     if ! is_ancestor_of "${LEPTON_PID}" "$$"; then

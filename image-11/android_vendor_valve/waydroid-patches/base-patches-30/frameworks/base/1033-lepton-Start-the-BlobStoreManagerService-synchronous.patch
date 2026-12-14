@@ -1,0 +1,68 @@
+From 6b957da362dc0f61f7ee3119c07f5cdaed1297eb Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Mon, 14 Dec 2026 14:55:00 +0200
+Subject: [PATCH] lepton: Start the BlobStoreManagerService synchronously.
+
+SystemServer started it from the SystemServerInitThreadPool while the
+main thread went on starting other services. SystemServiceManager's
+startService() adds each service to an ArrayList without any locking, so
+now and then the two adds raced and left a null entry in that list, and
+the next boot phase crashed the system server:
+
+  E System  : ************ Failure starting system services
+  E System  : java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.Class java.lang.Object.getClass()' on a null object reference
+  E System  :   at com.android.server.SystemServiceManager.startBootPhase(SystemServiceManager.java:206)
+  E System  :   at com.android.server.SystemServer.startOtherServices(SystemServer.java:2216)
+
+On Lepton this stopped about one in 300 containers while booting.
+
+Start it on the main thread instead, like Android 14 does.
+---
+ .../java/com/android/server/SystemServer.java   | 17 +++++++----------
+ 1 file changed, 7 insertions(+), 10 deletions(-)
+
+diff --git a/services/java/com/android/server/SystemServer.java b/services/java/com/android/server/SystemServer.java
+index 53f243c..0d40290 100644
+--- a/services/java/com/android/server/SystemServer.java
++++ b/services/java/com/android/server/SystemServer.java
+@@ -373,7 +373,6 @@ public final class SystemServer {
+ 
+     private Future<?> mSensorServiceStart;
+     private Future<?> mZygotePreload;
+-    private Future<?> mBlobStoreServiceStart;
+ 
+     /**
+      * The pending WTF to be logged into dropbox.
+@@ -1895,12 +1894,13 @@ public final class SystemServer {
+                 t.traceEnd();
+             }
+ 
+-            mBlobStoreServiceStart = SystemServerInitThreadPool.submit(() -> {
+-                final TimingsTraceAndSlog traceLog = TimingsTraceAndSlog.newAsyncLog();
+-                traceLog.traceBegin(START_BLOB_STORE_SERVICE);
+-                mSystemServiceManager.startService(BLOB_STORE_MANAGER_SERVICE_CLASS);
+-                traceLog.traceEnd();
+-            }, START_BLOB_STORE_SERVICE);
++            // lepton: Not from SystemServerInitThreadPool, like later Android versions:
++            // SystemServiceManager.startService() isn't thread safe, so racing with the
++            // services started here, it could leave a null entry in its list of services,
++            // which crashed the next boot phase.
++            t.traceBegin(START_BLOB_STORE_SERVICE);
++            mSystemServiceManager.startService(BLOB_STORE_MANAGER_SERVICE_CLASS);
++            t.traceEnd();
+ 
+             // Dreams (interactive idle-time views, a/k/a screen savers, and doze mode)
+             t.traceBegin("StartDreamManager");
+@@ -2304,9 +2304,6 @@ public final class SystemServer {
+         mSystemServiceManager.startBootPhase(t, SystemService.PHASE_DEVICE_SPECIFIC_SERVICES_READY);
+         t.traceEnd();
+ 
+-        ConcurrentUtils.waitForFutureNoInterrupt(mBlobStoreServiceStart,
+-                START_BLOB_STORE_SERVICE);
+-
+         // These are needed to propagate to the runnable below.
+         final NetworkManagementService networkManagementF = networkManagement;
+         final NetworkStatsService networkStatsF = networkStats;
+-- 
+2.43.0
+
