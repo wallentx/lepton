@@ -13,9 +13,27 @@ duration=$((20 * 60))
 # cgroup for each of them up front (see .ci_scripts/run-tests.sh).
 total=1000
 
+# Each instance's logcat, until it's known whether the instance booted
+logcat_dir="$(mktemp -d)"
+
+# Follows the logcat of instance $1 while its `lepton start` (PID $2) runs. If the
+# instance dies while booting, this is the only record of why: lepton can't dump
+# the logcat of a container that's gone anymore. The container may not run yet,
+# and logcat fails until logd is up, so retry until it works. Once it does, logcat
+# dumps everything logd has, then follows until the container stops.
+function follow_logcat() {
+    local name="$1" start_pid="$2"
+    while kill -0 "${start_pid}" 2>/dev/null; do
+        podman exec "lepton-${name}" /system/bin/logcat -v threadtime 2>/dev/null
+        sleep 0.2
+    done
+}
+
 function run_test() {
     local i="$1"
     local name="test-instance-${i}"
+    local logcat="${logcat_dir}/${name}.log"
+    local start_pid logcat_pid ret=0
 
     test_log "PASS$i"
 
@@ -32,22 +50,30 @@ function run_test() {
     ) &
     start_pid=$!
 
+    follow_logcat "${name}" "${start_pid}" >"${logcat}" &
+    logcat_pid=$!
+
     if ! wait_for_boot "$name" 1500; then
-        lepton stop "$name" || true
-        # Make sure the start process is gone before freeing the slot,
-        # otherwise we can exceed max_parallel.
-        wait "${start_pid}" || true
-        return 1
+        ret=1
     fi
 
     lepton stop "$name" || true
 
-    # lepton start must succeed, also when it's stopped right after booting
+    # Make sure the start process is gone before freeing the slot, otherwise we
+    # can exceed max_parallel. And lepton start must succeed, also when it's
+    # stopped right after booting.
     if ! wait "${start_pid}"; then
-        return 1
+        ret=1
     fi
+    wait "${logcat_pid}" || true
 
-    return 0
+    if (( ret != 0 )); then
+        test_log "The end of the logcat of $name:"
+        tail -n 20000 "${logcat}" | sed "s/^/[$name] /" >>"${TEST_LOGFILE}"
+    fi
+    rm -f "${logcat}"
+
+    return "${ret}"
 }
 
 # Let's not waste too much time, many containers start at the same time
@@ -83,6 +109,8 @@ while (( running > 0 )); do
     fi
     running=$((running - 1))
 done
+
+rm -rf "${logcat_dir}"
 
 if (( failed > 0 )); then
     test_log "test repeated start test failed $failed of $i times."
