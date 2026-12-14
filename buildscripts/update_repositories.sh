@@ -24,11 +24,7 @@ pushd "${IMAGE_DIR}/output" >/dev/null
         # since the checkout needs every blob anyway.
         REPO_INIT_ARGS="--depth=1 --current-branch --no-tags --no-clone-bundle"
     fi
-    if [[ -f .repo/manifest.xml ]]; then
-        repo forall -c 'git reset --hard ; git clean -ffdx' || true
-    else
-        repo init $REPO_INIT_ARGS -u "${MANIFEST_URL}" -b "${MANIFEST_BRANCH}" "${REPO_INIT_EXTRA_ARGS[@]}" --git-lfs
-    fi
+    repo init $REPO_INIT_ARGS -u "${MANIFEST_URL}" -b "${MANIFEST_BRANCH}" "${REPO_INIT_EXTRA_ARGS[@]}" --git-lfs
 
     mkdir -p .repo/local_manifests
     for dir in "${LOCAL_MANIFEST_DIRS[@]}"; do
