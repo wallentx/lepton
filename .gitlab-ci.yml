@@ -39,6 +39,10 @@ build-compat-tool-job:
     CACHE_POLICY: "pull"
     CACHE_COMPRESSION_FORMAT: "zip"
     CACHE_COMPRESSION_LEVEL: "fastest"
+    CACHE_CHUNK_SIZE: "33554432"
+    CACHE_CONCURRENCY: "16"
+    CACHE_TRANSFER_BUFFER_SIZE: "16777216"
+
   rules:
     - if: '$CI_COMMIT_TAG'
       variables:
