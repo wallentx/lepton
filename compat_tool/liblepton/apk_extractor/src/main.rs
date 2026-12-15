@@ -252,13 +252,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Search for launchable activity
     let application = only_child(manifest, "application")?;
     let activities = filter_children(application, "activity")?;
-    let uses_sdk = only_child(manifest, "uses-sdk")?;
+    // `uses-sdk` is optional (e.g. apktool-decoded manifests move it to apktool.yml)
+    let uses_sdk = filter_children(manifest, "uses-sdk")?.next();
 
     // Get the minimum sdk version from the uses-sdk element
-    let min_sdk_version = peel_element(uses_sdk)?.get_attributes().get("android:minSdkVersion").map(|s| s.as_str());
+    let min_sdk_version = match uses_sdk {
+        Some(uses_sdk) => peel_element(uses_sdk)?.get_attributes().get("android:minSdkVersion").map(|s| s.as_str()),
+        None => None,
+    };
     if print_min_sdk_version {
         println!("{}", min_sdk_version.unwrap_or("none"));
     }
+
+    // Pick the activity to launch, ranked by the categories on its MAIN intent filter
+    // (lower is better). This mirrors `PackageManager.getLaunchIntentForPackage()`, which
+    // accepts both MAIN+LAUNCHER and MAIN+INFO, and finally falls back to any MAIN filter.
+    const RANK_LAUNCHER: u8 = 0;
+    const RANK_INFO: u8 = 1;
+    const RANK_MAIN: u8 = 2;
+    let mut best_activity: Option<(u8, &String)> = None;
 
     'activities: for activity in activities {
         // If we can't find an activity name, continue
@@ -314,16 +326,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
 
-            if !get_any_matching_attribute(categories, "android:name", "android.intent.category.LAUNCHER")? {
-                vprint(format!("Skipping intent_filter {:?} in activity {:?} due to no 'android.intent.category.LAUNCHER' category", intent_filter, activity_name), verbose);
-                continue;
+            let categories: Vec<&Node> = categories.collect();
+            let rank = if get_any_matching_attribute(categories.iter().copied(), "android:name", "android.intent.category.LAUNCHER")? {
+                RANK_LAUNCHER
+            } else if get_any_matching_attribute(categories.iter().copied(), "android:name", "android.intent.category.INFO")? {
+                RANK_INFO
+            } else {
+                RANK_MAIN
+            };
+            vprint(format!("Found 'android.intent.action.MAIN' intent_filter in activity {:?} with rank {} (0 = LAUNCHER, 1 = INFO, 2 = MAIN only)", activity_name, rank), verbose);
+
+            // Keep the first activity of the best rank seen so far
+            if best_activity.map_or(true, |(best_rank, _)| rank < best_rank) {
+                best_activity = Some((rank, activity_name));
             }
-        
-            // Otherwise, report this activity name and break out
-            if print_activity_name {
-                println!("{}", activity_name);
+
+            // Nothing beats a launcher activity, no need to look further
+            if rank == RANK_LAUNCHER {
                 break 'activities;
             }
+        }
+    }
+
+    if print_activity_name {
+        if let Some((_, name)) = best_activity {
+            println!("{}", name);
         }
     }
     return Ok(());
