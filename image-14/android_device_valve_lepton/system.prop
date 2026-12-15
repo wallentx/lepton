@@ -1,8 +1,5 @@
-# Waydroid props
+# Lepton props, written by the compat tool (see compat_tool/liblepton/properties.sh)
 import /vendor/waydroid.prop
-
-# Media UBWC
-import /vendor_extra/build.prop vendor.gralloc.disable_ubwc
 
 # Audio
 af.thread.throttle=false

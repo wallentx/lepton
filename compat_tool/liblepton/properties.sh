@@ -160,10 +160,6 @@ function setup_props()
     # killed for an ANR, and delayed boot_completed by about as much.
     props_echo "service.sf.prime_shader_cache=0"
 
-    props_echo "waydroid.host.user=$(id -u -n)"
-    # In Lepton $USER:$GROUP is mapped to 0:0 since we run in a unprivileged "single-user" mode.
-    props_echo "waydroid.host.uid=0"
-    props_echo "waydroid.host.gid=0"
     props_echo "waydroid.xdg_runtime_dir=/waydroid/xdg"
     props_echo "waydroid.pulse_runtime_path=/waydroid/xdg/pulse"
     props_echo "waydroid.stub_sensors_hal=1"
@@ -173,7 +169,6 @@ function setup_props()
     # once that app has actually drawn something itself (splash screens don't count).
     # Apps that never display anything (e.g. VR apps) therefore never get a window, and
     # neither do containers without an app (e.g. when baking).
-    props_echo "waydroid.wayland_display=wayland-0"
     if is_dev_container; then
         # Development containers show the whole Android UI instead, even when an app has
         # been installed into them (which sets `lepton.active_app_id`).

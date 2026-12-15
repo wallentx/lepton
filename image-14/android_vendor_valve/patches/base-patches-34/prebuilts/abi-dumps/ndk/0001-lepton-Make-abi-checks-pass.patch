@@ -5,119 +5,119 @@ Subject: [PATCH 1/1] lepton: Make abi checks pass.
 
 Change-Id: I6d101ad92d07b605d3e7d0d94fd48eddf0183839
 ---
- 21/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 21/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 21/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 21/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 22/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 22/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 22/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 22/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 23/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 23/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 23/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 23/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 24/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 24/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 24/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 24/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 25/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 25/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 25/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 25/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 26/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 26/arm/libsync/abi.stg                  |  44 ++++++++
- 26/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 26/arm64/libsync/abi.stg                |  44 ++++++++
- 26/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 26/x86/libsync/abi.stg                  |  44 ++++++++
- 26/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 26/x86_64/libsync/abi.stg               |  44 ++++++++
- 27/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 27/arm/libsync/abi.stg                  |  44 ++++++++
- 27/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 27/arm64/libsync/abi.stg                |  44 ++++++++
- 27/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 27/x86/libsync/abi.stg                  |  44 ++++++++
- 27/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 27/x86_64/libsync/abi.stg               |  44 ++++++++
- 28/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 28/arm/libsync/abi.stg                  |  44 ++++++++
- 28/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 28/arm64/libsync/abi.stg                |  44 ++++++++
- 28/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 28/x86/libsync/abi.stg                  |  44 ++++++++
- 28/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 28/x86_64/libsync/abi.stg               |  44 ++++++++
- 29/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 29/arm/libsync/abi.stg                  |  44 ++++++++
- 29/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 29/arm64/libsync/abi.stg                |  44 ++++++++
- 29/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 29/x86/libsync/abi.stg                  |  44 ++++++++
- 29/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 29/x86_64/libsync/abi.stg               |  44 ++++++++
- 30/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 30/arm/libsync/abi.stg                  |  44 ++++++++
- 30/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 30/arm64/libsync/abi.stg                |  44 ++++++++
- 30/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 30/x86/libsync/abi.stg                  |  44 ++++++++
- 30/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 30/x86_64/libsync/abi.stg               |  44 ++++++++
- 31/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 31/arm/libsync/abi.stg                  |  44 ++++++++
- 31/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 31/arm64/libsync/abi.stg                |  44 ++++++++
- 31/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 31/x86/libsync/abi.stg                  |  44 ++++++++
- 31/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 31/x86_64/libsync/abi.stg               |  44 ++++++++
- 32/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 32/arm/libsync/abi.stg                  |  44 ++++++++
- 32/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 32/arm64/libsync/abi.stg                |  44 ++++++++
- 32/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 32/x86/libsync/abi.stg                  |  44 ++++++++
- 32/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 32/x86_64/libsync/abi.stg               |  44 ++++++++
- 33/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 33/arm/libsync/abi.stg                  |  44 ++++++++
- 33/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 33/arm64/libsync/abi.stg                |  44 ++++++++
- 33/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 33/x86/libsync/abi.stg                  |  44 ++++++++
- 33/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 33/x86_64/libsync/abi.stg               |  44 ++++++++
- 34/arm/libc/abi.stg                     | 115 +++++++++++++++++++++
- 34/arm/libsync/abi.stg                  |  44 ++++++++
- 34/arm64/libc/abi.stg                   | 115 +++++++++++++++++++++
- 34/arm64/libsync/abi.stg                |  44 ++++++++
- 34/x86/libc/abi.stg                     | 129 ++++++++++++++++++++++++
- 34/x86/libsync/abi.stg                  |  44 ++++++++
- 34/x86_64/libc/abi.stg                  | 129 ++++++++++++++++++++++++
- 34/x86_64/libsync/abi.stg               |  44 ++++++++
- VanillaIceCream/arm/libc/abi.stg        | 115 +++++++++++++++++++++
- VanillaIceCream/arm/libsync/abi.stg     |  44 ++++++++
- VanillaIceCream/arm64/libc/abi.stg      | 115 +++++++++++++++++++++
- VanillaIceCream/arm64/libsync/abi.stg   |  44 ++++++++
- VanillaIceCream/riscv64/libc/abi.stg    | 115 +++++++++++++++++++++
- VanillaIceCream/riscv64/libsync/abi.stg |  44 ++++++++
- VanillaIceCream/x86/libc/abi.stg        | 129 ++++++++++++++++++++++++
- VanillaIceCream/x86/libsync/abi.stg     |  44 ++++++++
- VanillaIceCream/x86_64/libc/abi.stg     | 129 ++++++++++++++++++++++++
- VanillaIceCream/x86_64/libsync/abi.stg  |  44 ++++++++
- current/arm/libc/abi.stg                | 115 +++++++++++++++++++++
- current/arm/libsync/abi.stg             |  44 ++++++++
- current/arm64/libc/abi.stg              | 115 +++++++++++++++++++++
- current/arm64/libsync/abi.stg           |  44 ++++++++
- current/riscv64/libc/abi.stg            | 115 +++++++++++++++++++++
- current/riscv64/libsync/abi.stg         |  44 ++++++++
- current/x86/libc/abi.stg                | 129 ++++++++++++++++++++++++
- current/x86/libsync/abi.stg             |  44 ++++++++
- current/x86_64/libc/abi.stg             | 129 ++++++++++++++++++++++++
- current/x86_64/libsync/abi.stg          |  44 ++++++++
- 112 files changed, 10062 insertions(+)
+ 21/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 21/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 21/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 21/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 22/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 22/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 22/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 22/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 23/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 23/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 23/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 23/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 24/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 24/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 24/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 24/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 25/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 25/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 25/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 25/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 26/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 26/arm/libsync/abi.stg                  |  44 +++++++++
+ 26/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 26/arm64/libsync/abi.stg                |  44 +++++++++
+ 26/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 26/x86/libsync/abi.stg                  |  44 +++++++++
+ 26/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 26/x86_64/libsync/abi.stg               |  44 +++++++++
+ 27/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 27/arm/libsync/abi.stg                  |  44 +++++++++
+ 27/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 27/arm64/libsync/abi.stg                |  44 +++++++++
+ 27/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 27/x86/libsync/abi.stg                  |  44 +++++++++
+ 27/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 27/x86_64/libsync/abi.stg               |  44 +++++++++
+ 28/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 28/arm/libsync/abi.stg                  |  44 +++++++++
+ 28/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 28/arm64/libsync/abi.stg                |  44 +++++++++
+ 28/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 28/x86/libsync/abi.stg                  |  44 +++++++++
+ 28/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 28/x86_64/libsync/abi.stg               |  44 +++++++++
+ 29/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 29/arm/libsync/abi.stg                  |  44 +++++++++
+ 29/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 29/arm64/libsync/abi.stg                |  44 +++++++++
+ 29/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 29/x86/libsync/abi.stg                  |  44 +++++++++
+ 29/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 29/x86_64/libsync/abi.stg               |  44 +++++++++
+ 30/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 30/arm/libsync/abi.stg                  |  44 +++++++++
+ 30/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 30/arm64/libsync/abi.stg                |  44 +++++++++
+ 30/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 30/x86/libsync/abi.stg                  |  44 +++++++++
+ 30/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 30/x86_64/libsync/abi.stg               |  44 +++++++++
+ 31/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 31/arm/libsync/abi.stg                  |  44 +++++++++
+ 31/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 31/arm64/libsync/abi.stg                |  44 +++++++++
+ 31/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 31/x86/libsync/abi.stg                  |  44 +++++++++
+ 31/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 31/x86_64/libsync/abi.stg               |  44 +++++++++
+ 32/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 32/arm/libsync/abi.stg                  |  44 +++++++++
+ 32/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 32/arm64/libsync/abi.stg                |  44 +++++++++
+ 32/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 32/x86/libsync/abi.stg                  |  44 +++++++++
+ 32/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 32/x86_64/libsync/abi.stg               |  44 +++++++++
+ 33/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 33/arm/libsync/abi.stg                  |  44 +++++++++
+ 33/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 33/arm64/libsync/abi.stg                |  44 +++++++++
+ 33/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 33/x86/libsync/abi.stg                  |  44 +++++++++
+ 33/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 33/x86_64/libsync/abi.stg               |  44 +++++++++
+ 34/arm/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 34/arm/libsync/abi.stg                  |  44 +++++++++
+ 34/arm64/libc/abi.stg                   | 115 ++++++++++++++++++++++++
+ 34/arm64/libsync/abi.stg                |  44 +++++++++
+ 34/x86/libc/abi.stg                     | 115 ++++++++++++++++++++++++
+ 34/x86/libsync/abi.stg                  |  44 +++++++++
+ 34/x86_64/libc/abi.stg                  | 115 ++++++++++++++++++++++++
+ 34/x86_64/libsync/abi.stg               |  44 +++++++++
+ VanillaIceCream/arm/libc/abi.stg        | 115 ++++++++++++++++++++++++
+ VanillaIceCream/arm/libsync/abi.stg     |  44 +++++++++
+ VanillaIceCream/arm64/libc/abi.stg      | 115 ++++++++++++++++++++++++
+ VanillaIceCream/arm64/libsync/abi.stg   |  44 +++++++++
+ VanillaIceCream/riscv64/libc/abi.stg    | 115 ++++++++++++++++++++++++
+ VanillaIceCream/riscv64/libsync/abi.stg |  44 +++++++++
+ VanillaIceCream/x86/libc/abi.stg        | 115 ++++++++++++++++++++++++
+ VanillaIceCream/x86/libsync/abi.stg     |  44 +++++++++
+ VanillaIceCream/x86_64/libc/abi.stg     | 115 ++++++++++++++++++++++++
+ VanillaIceCream/x86_64/libsync/abi.stg  |  44 +++++++++
+ current/arm/libc/abi.stg                | 115 ++++++++++++++++++++++++
+ current/arm/libsync/abi.stg             |  44 +++++++++
+ current/arm64/libc/abi.stg              | 115 ++++++++++++++++++++++++
+ current/arm64/libsync/abi.stg           |  44 +++++++++
+ current/riscv64/libc/abi.stg            | 115 ++++++++++++++++++++++++
+ current/riscv64/libsync/abi.stg         |  44 +++++++++
+ current/x86/libc/abi.stg                | 115 ++++++++++++++++++++++++
+ current/x86/libsync/abi.stg             |  44 +++++++++
+ current/x86_64/libc/abi.stg             | 115 ++++++++++++++++++++++++
+ current/x86_64/libsync/abi.stg          |  44 +++++++++
+ 112 files changed, 9614 insertions(+)
 
 diff --git a/21/arm/libc/abi.stg b/21/arm/libc/abi.stg
 index 95032e5..ca4b093 100644
@@ -963,26 +963,7 @@ index aed30c0..e8bcf5d 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -11974,6 +12075,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -14744,12 +14857,16 @@ elf_symbol {
+@@ -14744,12 +14845,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -999,7 +980,7 @@ index aed30c0..e8bcf5d 100644
  }
  elf_symbol {
    id: 0x2f4e5ff2
-@@ -14835,24 +14952,32 @@ elf_symbol {
+@@ -14835,24 +14940,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -1032,7 +1013,7 @@ index aed30c0..e8bcf5d 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -14907,6 +15032,8 @@ elf_symbol {
+@@ -14907,6 +15020,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -1041,15 +1022,6 @@ index aed30c0..e8bcf5d 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -17322,6 +17449,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/21/x86_64/libc/abi.stg b/21/x86_64/libc/abi.stg
 index 44d5f24..053363c 100644
 --- a/21/x86_64/libc/abi.stg
@@ -1292,26 +1264,7 @@ index 44d5f24..053363c 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -11330,6 +11431,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -14022,12 +14135,16 @@ elf_symbol {
+@@ -14022,12 +14123,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -1328,7 +1281,7 @@ index 44d5f24..053363c 100644
  }
  elf_symbol {
    id: 0x2f4e5ff2
-@@ -14113,24 +14230,32 @@ elf_symbol {
+@@ -14113,24 +14218,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -1361,7 +1314,7 @@ index 44d5f24..053363c 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -14183,6 +14308,8 @@ elf_symbol {
+@@ -14183,6 +14296,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -1370,15 +1323,6 @@ index 44d5f24..053363c 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -16518,6 +16645,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/22/arm/libc/abi.stg b/22/arm/libc/abi.stg
 index 6fb7ebe..9896ca8 100644
 --- a/22/arm/libc/abi.stg
@@ -2223,26 +2167,7 @@ index 3882871..d42e7ca 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -12820,6 +12921,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -15590,12 +15703,16 @@ elf_symbol {
+@@ -15590,12 +15691,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -2259,7 +2184,7 @@ index 3882871..d42e7ca 100644
  }
  elf_symbol {
    id: 0x2f4e5ff2
-@@ -15681,24 +15798,32 @@ elf_symbol {
+@@ -15681,24 +15786,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -2292,7 +2217,7 @@ index 3882871..d42e7ca 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -15753,6 +15878,8 @@ elf_symbol {
+@@ -15753,6 +15866,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -2301,15 +2226,6 @@ index 3882871..d42e7ca 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -18190,6 +18317,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/22/x86_64/libc/abi.stg b/22/x86_64/libc/abi.stg
 index 843d9c4..029e1bb 100644
 --- a/22/x86_64/libc/abi.stg
@@ -2552,26 +2468,7 @@ index 843d9c4..029e1bb 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -12007,6 +12108,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -14875,12 +14988,16 @@ elf_symbol {
+@@ -14875,12 +14976,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -2588,7 +2485,7 @@ index 843d9c4..029e1bb 100644
  }
  elf_symbol {
    id: 0x2f4e5ff2
-@@ -14966,24 +15083,32 @@ elf_symbol {
+@@ -14966,24 +15071,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -2621,7 +2518,7 @@ index 843d9c4..029e1bb 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -15036,6 +15161,8 @@ elf_symbol {
+@@ -15036,6 +15149,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -2630,15 +2527,6 @@ index 843d9c4..029e1bb 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -17371,6 +17498,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/23/arm/libc/abi.stg b/23/arm/libc/abi.stg
 index 3bca7db..f1bed4b 100644
 --- a/23/arm/libc/abi.stg
@@ -3483,26 +3371,7 @@ index 6a1c4a1..3423aac 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -13388,6 +13489,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -16306,12 +16419,16 @@ elf_symbol {
+@@ -16306,12 +16407,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -3519,7 +3388,7 @@ index 6a1c4a1..3423aac 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -16403,24 +16520,32 @@ elf_symbol {
+@@ -16403,24 +16508,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -3552,7 +3421,7 @@ index 6a1c4a1..3423aac 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -16475,6 +16600,8 @@ elf_symbol {
+@@ -16475,6 +16588,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -3561,15 +3430,6 @@ index 6a1c4a1..3423aac 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -19054,6 +19181,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/23/x86_64/libc/abi.stg b/23/x86_64/libc/abi.stg
 index cf54ee8..0a9cf9d 100644
 --- a/23/x86_64/libc/abi.stg
@@ -3812,26 +3672,7 @@ index cf54ee8..0a9cf9d 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -12582,6 +12683,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -15598,12 +15711,16 @@ elf_symbol {
+@@ -15598,12 +15699,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -3848,7 +3689,7 @@ index cf54ee8..0a9cf9d 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -15695,24 +15812,32 @@ elf_symbol {
+@@ -15695,24 +15800,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -3881,7 +3722,7 @@ index cf54ee8..0a9cf9d 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -15765,6 +15890,8 @@ elf_symbol {
+@@ -15765,6 +15878,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -3890,15 +3731,6 @@ index cf54ee8..0a9cf9d 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -18242,6 +18369,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/24/arm/libc/abi.stg b/24/arm/libc/abi.stg
 index 0b0dda2..701f01e 100644
 --- a/24/arm/libc/abi.stg
@@ -4743,26 +4575,7 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -14129,6 +14230,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -17215,12 +17328,16 @@ elf_symbol {
+@@ -17215,12 +17316,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -4779,7 +4592,7 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -17312,24 +17429,32 @@ elf_symbol {
+@@ -17312,24 +17417,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -4812,7 +4625,7 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -17384,6 +17509,8 @@ elf_symbol {
+@@ -17384,6 +17497,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -4821,15 +4634,6 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -20003,6 +20130,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/24/x86_64/libc/abi.stg b/24/x86_64/libc/abi.stg
 index 1c3b167..d4a28a3 100644
 --- a/24/x86_64/libc/abi.stg
@@ -5072,26 +4876,7 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -13274,6 +13375,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -16450,12 +16563,16 @@ elf_symbol {
+@@ -16450,12 +16551,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -5108,7 +4893,7 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -16547,24 +16664,32 @@ elf_symbol {
+@@ -16547,24 +16652,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -5141,7 +4926,7 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -16617,6 +16742,8 @@ elf_symbol {
+@@ -16617,6 +16730,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -5150,15 +4935,6 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -19134,6 +19261,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/25/arm/libc/abi.stg b/25/arm/libc/abi.stg
 index 0b0dda2..701f01e 100644
 --- a/25/arm/libc/abi.stg
@@ -6003,26 +5779,7 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -14129,6 +14230,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -17215,12 +17328,16 @@ elf_symbol {
+@@ -17215,12 +17316,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -6039,7 +5796,7 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -17312,24 +17429,32 @@ elf_symbol {
+@@ -17312,24 +17417,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -6072,7 +5829,7 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -17384,6 +17509,8 @@ elf_symbol {
+@@ -17384,6 +17497,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -6081,15 +5838,6 @@ index 3eaa42f..0979580 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -20003,6 +20130,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/25/x86_64/libc/abi.stg b/25/x86_64/libc/abi.stg
 index 1c3b167..d4a28a3 100644
 --- a/25/x86_64/libc/abi.stg
@@ -6332,26 +6080,7 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -13274,6 +13375,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -16450,12 +16563,16 @@ elf_symbol {
+@@ -16450,12 +16551,16 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -6368,7 +6097,7 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -16547,24 +16664,32 @@ elf_symbol {
+@@ -16547,24 +16652,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -6401,7 +6130,7 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -16617,6 +16742,8 @@ elf_symbol {
+@@ -16617,6 +16730,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -6410,15 +6139,6 @@ index 1c3b167..d4a28a3 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -19134,6 +19261,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/26/arm/libc/abi.stg b/26/arm/libc/abi.stg
 index 4dc8adc..3388c64 100644
 --- a/26/arm/libc/abi.stg
@@ -7403,26 +7123,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -14587,6 +14688,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -17797,6 +17910,8 @@ elf_symbol {
+@@ -17797,6 +17898,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -7431,7 +7132,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -17811,6 +17926,8 @@ elf_symbol {
+@@ -17811,6 +17914,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -7440,7 +7141,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -17910,24 +18027,32 @@ elf_symbol {
+@@ -17910,24 +18015,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -7473,7 +7174,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -17982,6 +18107,8 @@ elf_symbol {
+@@ -17982,6 +18095,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -7482,15 +7183,6 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -20761,6 +20888,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/26/x86/libsync/abi.stg b/26/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/26/x86/libsync/abi.stg
@@ -7802,26 +7494,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -13732,6 +13833,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -17032,6 +17145,8 @@ elf_symbol {
+@@ -17032,6 +17133,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -7830,7 +7503,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -17046,6 +17161,8 @@ elf_symbol {
+@@ -17046,6 +17149,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -7839,7 +7512,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -17145,24 +17262,32 @@ elf_symbol {
+@@ -17145,24 +17250,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -7872,7 +7545,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -17215,6 +17340,8 @@ elf_symbol {
+@@ -17215,6 +17328,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -7881,15 +7554,6 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -19892,6 +20019,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/26/x86_64/libsync/abi.stg b/26/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/26/x86_64/libsync/abi.stg
@@ -8943,26 +8607,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -14587,6 +14688,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -17797,6 +17910,8 @@ elf_symbol {
+@@ -17797,6 +17898,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -8971,7 +8616,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -17811,6 +17926,8 @@ elf_symbol {
+@@ -17811,6 +17914,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -8980,7 +8625,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -17910,24 +18027,32 @@ elf_symbol {
+@@ -17910,24 +18015,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -9013,7 +8658,7 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -17982,6 +18107,8 @@ elf_symbol {
+@@ -17982,6 +18095,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -9022,15 +8667,6 @@ index 8e35168..d4e92b0 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -20761,6 +20888,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/27/x86/libsync/abi.stg b/27/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/27/x86/libsync/abi.stg
@@ -9342,26 +8978,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -13732,6 +13833,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -17032,6 +17145,8 @@ elf_symbol {
+@@ -17032,6 +17133,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -9370,7 +8987,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -17046,6 +17161,8 @@ elf_symbol {
+@@ -17046,6 +17149,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -9379,7 +8996,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0x7e8bbff7
-@@ -17145,24 +17262,32 @@ elf_symbol {
+@@ -17145,24 +17250,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -9412,7 +9029,7 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -17215,6 +17340,8 @@ elf_symbol {
+@@ -17215,6 +17328,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -9421,15 +9038,6 @@ index 546d41c..9f321da 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -19892,6 +20019,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/27/x86_64/libsync/abi.stg b/27/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/27/x86_64/libsync/abi.stg
@@ -10483,26 +10091,7 @@ index 3255454..26d42ad 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15671,6 +15772,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19177,6 +19290,8 @@ elf_symbol {
+@@ -19177,6 +19278,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -10511,7 +10100,7 @@ index 3255454..26d42ad 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19191,6 +19306,8 @@ elf_symbol {
+@@ -19191,6 +19294,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -10520,7 +10109,7 @@ index 3255454..26d42ad 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19314,24 +19431,32 @@ elf_symbol {
+@@ -19314,24 +19419,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -10553,7 +10142,7 @@ index 3255454..26d42ad 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19386,6 +19511,8 @@ elf_symbol {
+@@ -19386,6 +19499,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -10562,15 +10151,6 @@ index 3255454..26d42ad 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22368,6 +22495,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/28/x86/libsync/abi.stg b/28/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/28/x86/libsync/abi.stg
@@ -10882,26 +10462,7 @@ index af72135..0b7fd96 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -14746,6 +14847,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -18342,6 +18455,8 @@ elf_symbol {
+@@ -18342,6 +18443,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -10910,7 +10471,7 @@ index af72135..0b7fd96 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -18356,6 +18471,8 @@ elf_symbol {
+@@ -18356,6 +18459,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -10919,7 +10480,7 @@ index af72135..0b7fd96 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -18479,24 +18596,32 @@ elf_symbol {
+@@ -18479,24 +18584,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -10952,7 +10513,7 @@ index af72135..0b7fd96 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -18549,6 +18674,8 @@ elf_symbol {
+@@ -18549,6 +18662,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -10961,15 +10522,6 @@ index af72135..0b7fd96 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -21429,6 +21556,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/28/x86_64/libsync/abi.stg b/28/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/28/x86_64/libsync/abi.stg
@@ -12023,26 +11575,7 @@ index 1541f93..2f659e2 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15967,6 +16068,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19489,6 +19602,8 @@ elf_symbol {
+@@ -19489,6 +19590,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -12051,7 +11584,7 @@ index 1541f93..2f659e2 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19503,6 +19618,8 @@ elf_symbol {
+@@ -19503,6 +19606,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -12060,7 +11593,7 @@ index 1541f93..2f659e2 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19626,24 +19743,32 @@ elf_symbol {
+@@ -19626,24 +19731,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -12093,7 +11626,7 @@ index 1541f93..2f659e2 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19698,6 +19823,8 @@ elf_symbol {
+@@ -19698,6 +19811,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -12102,15 +11635,6 @@ index 1541f93..2f659e2 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22700,6 +22827,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/29/x86/libsync/abi.stg b/29/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/29/x86/libsync/abi.stg
@@ -12422,26 +11946,7 @@ index 2a8f62f..4685f53 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15042,6 +15143,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -18654,6 +18767,8 @@ elf_symbol {
+@@ -18654,6 +18755,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -12450,7 +11955,7 @@ index 2a8f62f..4685f53 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -18668,6 +18783,8 @@ elf_symbol {
+@@ -18668,6 +18771,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -12459,7 +11964,7 @@ index 2a8f62f..4685f53 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -18791,24 +18908,32 @@ elf_symbol {
+@@ -18791,24 +18896,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -12492,7 +11997,7 @@ index 2a8f62f..4685f53 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -18861,6 +18986,8 @@ elf_symbol {
+@@ -18861,6 +18974,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -12501,15 +12006,6 @@ index 2a8f62f..4685f53 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -21761,6 +21888,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/29/x86_64/libsync/abi.stg b/29/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/29/x86_64/libsync/abi.stg
@@ -13563,26 +13059,7 @@ index 033da0c..b6ca477 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16347,6 +16448,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19975,6 +20088,8 @@ elf_symbol {
+@@ -19975,6 +20076,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -13591,7 +13068,7 @@ index 033da0c..b6ca477 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19989,6 +20104,8 @@ elf_symbol {
+@@ -19989,6 +20092,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -13600,7 +13077,7 @@ index 033da0c..b6ca477 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20112,24 +20229,32 @@ elf_symbol {
+@@ -20112,24 +20217,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -13633,7 +13110,7 @@ index 033da0c..b6ca477 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20184,6 +20309,8 @@ elf_symbol {
+@@ -20184,6 +20297,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -13642,15 +13119,6 @@ index 033da0c..b6ca477 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23316,6 +23443,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/30/x86/libsync/abi.stg b/30/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/30/x86/libsync/abi.stg
@@ -13962,26 +13430,7 @@ index 59dc11e..b9927a1 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15422,6 +15523,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19140,6 +19253,8 @@ elf_symbol {
+@@ -19140,6 +19241,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -13990,7 +13439,7 @@ index 59dc11e..b9927a1 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19154,6 +19269,8 @@ elf_symbol {
+@@ -19154,6 +19257,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -13999,7 +13448,7 @@ index 59dc11e..b9927a1 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19277,24 +19394,32 @@ elf_symbol {
+@@ -19277,24 +19382,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -14032,7 +13481,7 @@ index 59dc11e..b9927a1 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19347,6 +19472,8 @@ elf_symbol {
+@@ -19347,6 +19460,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -14041,15 +13490,6 @@ index 59dc11e..b9927a1 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22377,6 +22504,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/30/x86_64/libsync/abi.stg b/30/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/30/x86_64/libsync/abi.stg
@@ -15103,26 +14543,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16478,6 +16579,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -20134,6 +20247,8 @@ elf_symbol {
+@@ -20134,6 +20235,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -15131,7 +14552,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -20148,6 +20263,8 @@ elf_symbol {
+@@ -20148,6 +20251,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -15140,7 +14561,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20271,24 +20388,32 @@ elf_symbol {
+@@ -20271,24 +20376,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -15173,7 +14594,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20343,6 +20468,8 @@ elf_symbol {
+@@ -20343,6 +20456,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -15182,15 +14603,6 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23482,6 +23609,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/31/x86/libsync/abi.stg b/31/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/31/x86/libsync/abi.stg
@@ -15502,26 +14914,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15553,6 +15654,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19299,6 +19412,8 @@ elf_symbol {
+@@ -19299,6 +19400,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -15530,7 +14923,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19313,6 +19428,8 @@ elf_symbol {
+@@ -19313,6 +19416,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -15539,7 +14932,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19436,24 +19553,32 @@ elf_symbol {
+@@ -19436,24 +19541,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -15572,7 +14965,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19506,6 +19631,8 @@ elf_symbol {
+@@ -19506,6 +19619,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -15581,15 +14974,6 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22543,6 +22670,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/31/x86_64/libsync/abi.stg b/31/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/31/x86_64/libsync/abi.stg
@@ -16643,26 +16027,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16478,6 +16579,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -20134,6 +20247,8 @@ elf_symbol {
+@@ -20134,6 +20235,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -16671,7 +16036,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -20148,6 +20263,8 @@ elf_symbol {
+@@ -20148,6 +20251,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -16680,7 +16045,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20271,24 +20388,32 @@ elf_symbol {
+@@ -20271,24 +20376,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -16713,7 +16078,7 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20343,6 +20468,8 @@ elf_symbol {
+@@ -20343,6 +20456,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -16722,15 +16087,6 @@ index bd428aa..d5aa603 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23482,6 +23609,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/32/x86/libsync/abi.stg b/32/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/32/x86/libsync/abi.stg
@@ -17042,26 +16398,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15553,6 +15654,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19299,6 +19412,8 @@ elf_symbol {
+@@ -19299,6 +19400,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -17070,7 +16407,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19313,6 +19428,8 @@ elf_symbol {
+@@ -19313,6 +19416,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -17079,7 +16416,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19436,24 +19553,32 @@ elf_symbol {
+@@ -19436,24 +19541,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -17112,7 +16449,7 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19506,6 +19631,8 @@ elf_symbol {
+@@ -19506,6 +19619,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -17121,15 +16458,6 @@ index ef4fc6c..ccdd058 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22543,6 +22670,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/32/x86_64/libsync/abi.stg b/32/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/32/x86_64/libsync/abi.stg
@@ -18183,26 +17511,7 @@ index 7edc888..6117bc0 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16539,6 +16640,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -20227,6 +20340,8 @@ elf_symbol {
+@@ -20227,6 +20328,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -18211,7 +17520,7 @@ index 7edc888..6117bc0 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -20241,6 +20356,8 @@ elf_symbol {
+@@ -20241,6 +20344,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -18220,7 +17529,7 @@ index 7edc888..6117bc0 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20364,24 +20481,32 @@ elf_symbol {
+@@ -20364,24 +20469,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -18253,7 +17562,7 @@ index 7edc888..6117bc0 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20436,6 +20561,8 @@ elf_symbol {
+@@ -20436,6 +20549,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -18262,15 +17571,6 @@ index 7edc888..6117bc0 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23578,6 +23705,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/33/x86/libsync/abi.stg b/33/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/33/x86/libsync/abi.stg
@@ -18582,26 +17882,7 @@ index 8426a28..cc41ba5 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15614,6 +15715,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19392,6 +19505,8 @@ elf_symbol {
+@@ -19392,6 +19493,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -18610,7 +17891,7 @@ index 8426a28..cc41ba5 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19406,6 +19521,8 @@ elf_symbol {
+@@ -19406,6 +19509,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -18619,7 +17900,7 @@ index 8426a28..cc41ba5 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19529,24 +19646,32 @@ elf_symbol {
+@@ -19529,24 +19634,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -18652,7 +17933,7 @@ index 8426a28..cc41ba5 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19599,6 +19724,8 @@ elf_symbol {
+@@ -19599,6 +19712,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -18661,15 +17942,6 @@ index 8426a28..cc41ba5 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22639,6 +22766,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/33/x86_64/libsync/abi.stg b/33/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/33/x86_64/libsync/abi.stg
@@ -19723,26 +18995,7 @@ index 68fa2fe..ed81fdc 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16565,6 +16666,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -20277,6 +20390,8 @@ elf_symbol {
+@@ -20277,6 +20378,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -19751,7 +19004,7 @@ index 68fa2fe..ed81fdc 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -20291,6 +20406,8 @@ elf_symbol {
+@@ -20291,6 +20394,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -19760,7 +19013,7 @@ index 68fa2fe..ed81fdc 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20414,24 +20531,32 @@ elf_symbol {
+@@ -20414,24 +20519,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -19793,7 +19046,7 @@ index 68fa2fe..ed81fdc 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20486,6 +20611,8 @@ elf_symbol {
+@@ -20486,6 +20599,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -19802,15 +19055,6 @@ index 68fa2fe..ed81fdc 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23631,6 +23758,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/34/x86/libsync/abi.stg b/34/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/34/x86/libsync/abi.stg
@@ -20122,26 +19366,7 @@ index 73bd10e..5179054 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15647,6 +15748,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19449,6 +19562,8 @@ elf_symbol {
+@@ -19449,6 +19550,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -20150,7 +19375,7 @@ index 73bd10e..5179054 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19463,6 +19578,8 @@ elf_symbol {
+@@ -19463,6 +19566,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -20159,7 +19384,7 @@ index 73bd10e..5179054 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19586,24 +19703,32 @@ elf_symbol {
+@@ -19586,24 +19691,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -20192,7 +19417,7 @@ index 73bd10e..5179054 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19656,6 +19781,8 @@ elf_symbol {
+@@ -19656,6 +19769,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -20201,15 +19426,6 @@ index 73bd10e..5179054 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22699,6 +22826,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/34/x86_64/libsync/abi.stg b/34/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/34/x86_64/libsync/abi.stg
@@ -21634,26 +20850,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16729,6 +16830,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -20465,6 +20578,8 @@ elf_symbol {
+@@ -20465,6 +20566,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -21662,7 +20859,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -20479,6 +20594,8 @@ elf_symbol {
+@@ -20479,6 +20582,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -21671,7 +20868,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20602,24 +20719,32 @@ elf_symbol {
+@@ -20602,24 +20707,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -21704,7 +20901,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20674,6 +20799,8 @@ elf_symbol {
+@@ -20674,6 +20787,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -21713,15 +20910,6 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23882,6 +24009,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/VanillaIceCream/x86/libsync/abi.stg b/VanillaIceCream/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/VanillaIceCream/x86/libsync/abi.stg
@@ -22033,26 +21221,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15811,6 +15912,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19637,6 +19750,8 @@ elf_symbol {
+@@ -19637,6 +19738,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -22061,7 +21230,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19651,6 +19766,8 @@ elf_symbol {
+@@ -19651,6 +19754,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -22070,7 +21239,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19774,24 +19891,32 @@ elf_symbol {
+@@ -19774,24 +19879,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -22103,7 +21272,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19844,6 +19969,8 @@ elf_symbol {
+@@ -19844,6 +19957,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -22112,15 +21281,6 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22950,6 +23077,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/VanillaIceCream/x86_64/libsync/abi.stg b/VanillaIceCream/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/VanillaIceCream/x86_64/libsync/abi.stg
@@ -23545,26 +22705,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -16729,6 +16830,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -20465,6 +20578,8 @@ elf_symbol {
+@@ -20465,6 +20566,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -23573,7 +22714,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -20479,6 +20594,8 @@ elf_symbol {
+@@ -20479,6 +20582,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -23582,7 +22723,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -20602,24 +20719,32 @@ elf_symbol {
+@@ -20602,24 +20707,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -23615,7 +22756,7 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -20674,6 +20799,8 @@ elf_symbol {
+@@ -20674,6 +20787,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -23624,15 +22765,6 @@ index 319010c..32e52db 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -23882,6 +24009,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/current/x86/libsync/abi.stg b/current/x86/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/current/x86/libsync/abi.stg
@@ -23944,26 +23076,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0xb8e12b7d
-@@ -15811,6 +15912,18 @@ elf_symbol {
-   type_id: 0x85fd1e2a
-   full_name: "ioctl"
- }
-+elf_symbol {
-+  id: 0x70cb7f60
-+  name: "ioperm"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
-+elf_symbol {
-+  id: 0x76b8265c
-+  name: "iopl"
-+  is_defined: true
-+  symbol_type: FUNCTION
-+}
- elf_symbol {
-   id: 0x5ec2ecf2
-   name: "isalnum"
-@@ -19637,6 +19750,8 @@ elf_symbol {
+@@ -19637,6 +19738,8 @@ elf_symbol {
    name: "setgid"
    is_defined: true
    symbol_type: FUNCTION
@@ -23972,7 +23085,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0x2f6281cc
-@@ -19651,6 +19766,8 @@ elf_symbol {
+@@ -19651,6 +19754,8 @@ elf_symbol {
    name: "setgroups"
    is_defined: true
    symbol_type: FUNCTION
@@ -23981,7 +23094,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0xbcb57c5c
-@@ -19774,24 +19891,32 @@ elf_symbol {
+@@ -19774,24 +19879,32 @@ elf_symbol {
    name: "setregid"
    is_defined: true
    symbol_type: FUNCTION
@@ -24014,7 +23127,7 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0x8252b6db
-@@ -19844,6 +19969,8 @@ elf_symbol {
+@@ -19844,6 +19957,8 @@ elf_symbol {
    name: "setuid"
    is_defined: true
    symbol_type: FUNCTION
@@ -24023,15 +23136,6 @@ index c0708fc..cc26070 100644
  }
  elf_symbol {
    id: 0xa47a6fba
-@@ -22950,6 +23077,8 @@ interface {
-   symbol_id: 0xf9879840
-   symbol_id: 0x55464fb6
-   symbol_id: 0xb7c397b3
-+  symbol_id: 0x70cb7f60
-+  symbol_id: 0x76b8265c
-   symbol_id: 0x5ec2ecf2
-   symbol_id: 0xe025fbb5
-   symbol_id: 0x391a107f
 diff --git a/current/x86_64/libsync/abi.stg b/current/x86_64/libsync/abi.stg
 index 7f27cda..b637d62 100644
 --- a/current/x86_64/libsync/abi.stg

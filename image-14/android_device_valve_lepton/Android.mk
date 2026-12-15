@@ -20,20 +20,6 @@ ifneq ($(filter lepton_arm64_only waydroid_arm64 waydroid_arm64_only waydroid_ar
 include $(call all-makefiles-under,$(LOCAL_PATH))
 
 ifneq ($(filter lepton_arm64_only waydroid_arm64 waydroid_arm64_only waydroid_arm,$(TARGET_DEVICE)),)
-MPVR_SYMLINK += $(TARGET_OUT_VENDOR)/lib/libmpvr.so
-$(MPVR_SYMLINK): $(LOCAL_INSTALLED_MODULE)
-	@mkdir -p $(dir $@)
-	$(hide) ln -sf ../../vendor_extra/lib/libmpvr.so $@
-
-ALL_DEFAULT_INSTALLED_MODULES += $(MPVR_SYMLINK)
-
-MTKOMXCORE_SYMLINK += $(TARGET_OUT_VENDOR)/etc/mtk_omx_core.cfg
-$(MTKOMXCORE_SYMLINK): $(LOCAL_INSTALLED_MODULE)
-	@mkdir -p $(dir $@)
-	$(hide) ln -sf ../../vendor_extra/etc/mtk_omx_core.cfg $@
-
-ALL_DEFAULT_INSTALLED_MODULES += $(MTKOMXCORE_SYMLINK)
-
 EGL_MOUNT_POINT += $(TARGET_OUT_VENDOR)/lib/egl
 $(EGL_MOUNT_POINT): $(LOCAL_INSTALLED_MODULE)
 	@mkdir -p $@
@@ -42,13 +28,6 @@ ALL_DEFAULT_INSTALLED_MODULES += $(EGL_MOUNT_POINT)
 endif
 
 ifneq ($(filter lepton_arm64_only waydroid_arm64 waydroid_arm64_only,$(TARGET_DEVICE)),)
-MPVR64_SYMLINK += $(TARGET_OUT_VENDOR)/lib64/libmpvr.so
-$(MPVR64_SYMLINK): $(LOCAL_INSTALLED_MODULE)
-	@mkdir -p $(dir $@)
-	$(hide) ln -sf ../../vendor_extra/lib64/libmpvr.so $@
-
-ALL_DEFAULT_INSTALLED_MODULES += $(MPVR64_SYMLINK)
-
 EGL64_MOUNT_POINT += $(TARGET_OUT_VENDOR)/lib64/egl
 $(EGL64_MOUNT_POINT): $(LOCAL_INSTALLED_MODULE)
 	@mkdir -p $@
