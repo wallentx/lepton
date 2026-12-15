@@ -17,8 +17,12 @@ if [[ "${1:-}" == "--ci" ]]; then
 fi
 
 if [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]] || [[ "${IS_CI}" != "false" ]]; then
-	echo "Android source checkout not found, automatically running 'update_repositories.sh'"
-	"${BUILDSCRIPTS_DIR}/update_repositories.sh" "$@"
+    echo "Android source checkout not found, automatically running 'update_repositories.sh'"
+    if [[ "${IS_CI}" != "false" ]]; then
+        "${BUILDSCRIPTS_DIR}/update_repositories.sh" --ci
+    else
+        "${BUILDSCRIPTS_DIR}/update_repositories.sh"
+    fi
 fi
 
 # Android loves to strip, if you aren't a fan of stripping,
