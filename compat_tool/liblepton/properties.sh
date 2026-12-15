@@ -181,6 +181,10 @@ function setup_props()
     # Tell `libsteam_api.so` where to find `libsteamclient.so`
     props_echo "lepton.steamclient.path=/system/lib64/libsteamclient.so"
 
+    # SteamVR uses the UID as a key for a number of IPC mechanisms.  We override what
+    # getuid() returns inside the container, so we pass in some oracle information here.
+    props_echo "lepton.steamvr.ipcpipe_uid=$(id -u)"
+
     # Tell renderdoc to flip certain behavioral switches for us:
     props_echo "debug.renderdoc.autograntpermissions=1"
 
