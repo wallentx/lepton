@@ -1,0 +1,26 @@
+From 44d880780128d1ccc803dd550c4b86f6f8802719 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Tue, 15 Dec 2026 16:14:42 +0000
+Subject: [PATCH 1035/1035] lepton: Show Developer options by default.
+
+---
+ .../src/com/android/providers/settings/DatabaseHelper.java     | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java b/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
+index 36ce3b8..b8c4363 100644
+--- a/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
++++ b/packages/SettingsProvider/src/com/android/providers/settings/DatabaseHelper.java
+@@ -2426,6 +2426,9 @@ class DatabaseHelper extends SQLiteOpenHelper {
+             stmt = db.compileStatement("INSERT OR IGNORE INTO global(name,value)"
+                     + " VALUES(?,?);");
+ 
++            // lepton: Show Developer options by default.
++            loadSetting(stmt, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1);
++
+             // --- Previously in 'system'
+             loadBooleanSetting(stmt, Settings.Global.AIRPLANE_MODE_ON,
+                     R.bool.def_airplane_mode_on);
+-- 
+2.34.1
+
