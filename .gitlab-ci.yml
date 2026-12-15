@@ -34,6 +34,22 @@ build-compat-tool-job:
 .build-rootfs-job:
   stage: build
   image: ubuntu:22.04
+
+  variables:
+    CACHE_POLICY: "pull"
+    CACHE_COMPRESSION_FORMAT: "tarzstd"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      variables:
+        CACHE_POLICY: "pull-push"
+    - when: on_success
+
+  cache:
+    key: "android-source-${IMAGE_DIR}"
+    paths:
+      - "${IMAGE_DIR}/output/.repo"
+    policy: $CACHE_POLICY
+
   script:
     - |
       apt-get -qq update && apt-get install -y git python3 curl unzip tmux
