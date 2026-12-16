@@ -16,20 +16,6 @@ require_container
 
 mkdir -p "${IMAGE_DIR}/output"
 pushd "${IMAGE_DIR}/output" >/dev/null
-    if [[ "$IS_CI" == "true" ]] && [[ -d .repo/projects ]]; then
-        # The CI cache must hold shallow projects only. repo never makes a project that
-        # was once fetched with full history shallow again (it drops --depth when a cached
-        # project has no "shallow" file), so one full fetch would stay in the cache forever.
-        # If the cache has such projects, start over from an empty checkout.
-        FULL_HISTORY_PROJECTS="$(find .repo/projects -type d -name '*.git' -prune ! -exec test -e '{}/shallow' ';' -print)"
-        if [[ -n "${FULL_HISTORY_PROJECTS}" ]]; then
-            echo "Cached checkout has $(wc -l <<< "${FULL_HISTORY_PROJECTS}") projects with full history, e.g.:"
-            head -n 10 <<< "${FULL_HISTORY_PROJECTS}"
-            echo "Discarding the cached checkout and syncing shallow from scratch."
-            find . -mindepth 1 -maxdepth 1 ! -name out -exec rm -rf {} +
-        fi
-    fi
-
     REPO_INIT_ARGS=
     if [[ "$IS_CI" == "true" ]]; then
         # CI always starts from a clean checkout and builds once: fetch only the
