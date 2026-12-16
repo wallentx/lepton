@@ -26,6 +26,7 @@ build-compat-tool-job:
     - ./.ci_scripts/install-build-compat_tool-dependencies.sh
     - ./.ci_scripts/build-compat_tool.sh
   variables:
+    GIT_SUBMODULE_STRATEGY: none
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
   artifacts:
     paths:
