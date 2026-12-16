@@ -451,7 +451,7 @@ build-test-apk-job:
     - chown steamos:steamos -R /run/user/$(id -u steamos)
     # Make sure we do not run into issues with podman if a lot of containers start
     - sysctl -w kernel.keys.maxkeys=1000000
-    - runuser -u steamos -- bash -c "./.ci_scripts/run-tests.sh $CI_NODE_INDEX"
+    - runuser -u steamos -- bash -c "timeout 30m ./.ci_scripts/run-tests.sh $CI_NODE_INDEX"
   variables:
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
     TESTS_IMAGE_TAG: "latest"
