@@ -7,11 +7,11 @@ Change-Id: If0d4732f7a2a7bc10959b2ed2ed71a481ad66bd1
 ---
  libunwindstack/Android.bp                     |  60 +++++-
  libunwindstack/AndroidUnwinder.cpp            |   4 +-
- libunwindstack/Unwinder.cpp                   | 152 ++++++++++++++-
- libunwindstack/debuginfod_client.h            | 173 ++++++++++++++++++
+ libunwindstack/Unwinder.cpp                   | 180 +++++++++++++++++-
+ libunwindstack/debuginfod_client.h            | 173 +++++++++++++++++
  .../include/unwindstack/AndroidUnwinder.h     |   2 +-
  libunwindstack/include/unwindstack/Unwinder.h |   4 +-
- 6 files changed, 380 insertions(+), 15 deletions(-)
+ 6 files changed, 408 insertions(+), 15 deletions(-)
  create mode 100644 libunwindstack/debuginfod_client.h
 
 diff --git a/libunwindstack/Android.bp b/libunwindstack/Android.bp
@@ -160,7 +160,7 @@ index 115a265..beff014 100644
  
  namespace unwindstack {
  
-@@ -297,8 +311,126 @@ void Unwinder::Unwind(const std::vector<std::string>* initial_map_names_to_skip,
+@@ -297,8 +311,154 @@ void Unwinder::Unwind(const std::vector<std::string>* initial_map_names_to_skip,
    }
  }
  
@@ -177,6 +177,9 @@ index 115a265..beff014 100644
 +
 +  return oss.str();
 +}
++
++static void EnhanceWithDebuginfod(const std::string& build_id_hex, uint64_t rel_pc,
++                                  std::string* output);
 +
 +static void EnhanceFrameWithDebuginfod(unwindstack::Unwinder* unwinder,
 +                                      const unwindstack::FrameData& frame,
@@ -196,7 +199,16 @@ index 115a265..beff014 100644
 +    return;
 +  }
 +
-+  std::string build_id_hex = BuildIdBytesToHex(raw_build_id);
++  EnhanceWithDebuginfod(BuildIdBytesToHex(raw_build_id), frame.rel_pc, output);
++}
++
++// Appends the source location of rel_pc in the ELF file with the build id
++// build_id_hex (as lowercase hex) to output, if debuginfod has debug info for it.
++static void EnhanceWithDebuginfod(const std::string& build_id_hex, uint64_t rel_pc,
++                                  std::string* output) {
++  if (output == nullptr || build_id_hex.empty()) {
++    return;
++  }
 +
 +  static DebuginfodClient *client = new DebuginfodClient();
 +
@@ -211,10 +223,12 @@ index 115a265..beff014 100644
 +  uint32_t line;
 +  uint32_t column;
 +
-+  llvm::symbolize::LLVMSymbolizer::Options opts;
-+  llvm::symbolize::LLVMSymbolizer symbolizer(opts);
++  // Kept, so that the debug info of a file is only read once per process,
++  // not once per frame.
++  static llvm::symbolize::LLVMSymbolizer* symbolizer =
++      new llvm::symbolize::LLVMSymbolizer(llvm::symbolize::LLVMSymbolizer::Options());
 +
-+  auto result = symbolizer.symbolizeCode(debug_path, frame.rel_pc);
++  auto result = symbolizer->symbolizeCode(debug_path, rel_pc);
 +
 +  if (!result) {
 +      return;
@@ -271,6 +285,20 @@ index 115a265..beff014 100644
 +        lines[i - 1].c_str()));
 +  }
 +}
++
++// Lepton: for crash_dump, which prints the backtraces of tombstones from their
++// proto (debuggerd's tombstone_proto_to_text), where only the build id and the
++// relative pc of a frame are known. Returns what FormatFrame adds to a frame.
++std::string LeptonDebuginfodFrameInfo(const std::string& build_id_hex, uint64_t rel_pc);
++
++std::string LeptonDebuginfodFrameInfo(const std::string& build_id_hex, uint64_t rel_pc) {
++  std::string data;
++  static bool dev_mode = property_get_bool("ro.lepton.devmode", false);
++  if (dev_mode) {
++    EnhanceWithDebuginfod(build_id_hex, rel_pc, &data);
++  }
++  return data;
++}
 +#endif
 +
 +std::string Unwinder::FormatFrame(const FrameData& frame, bool enhance) const {
@@ -289,7 +317,7 @@ index 115a265..beff014 100644
  }
  
  std::string Unwinder::FormatFrame(ArchEnum arch, const FrameData& frame, bool display_build_id) {
-@@ -338,14 +470,26 @@ std::string Unwinder::FormatFrame(ArchEnum arch, const FrameData& frame, bool di
+@@ -338,14 +498,26 @@ std::string Unwinder::FormatFrame(ArchEnum arch, const FrameData& frame, bool di
        data += " (BuildId: " + build_id + ')';
      }
    }
