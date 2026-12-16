@@ -1,0 +1,5 @@
+# Build context of builder_image/Containerfile (the repository root, see buildscripts/do_build.sh and
+# the builder-image jobs in .gitlab-ci.yml): only the files it copies, not the Android trees.
+*
+!.ci_scripts/install-build-rootfs-*-dependencies.sh
+!buildscripts/valve_bashrc.preamble
