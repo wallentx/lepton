@@ -120,6 +120,8 @@ build-compat-tool-job:
       - "$IMAGE_DIR/NOTICE.txt"
       - "$IMAGE_DIR/version.txt"
       - "$IMAGE_DIR/output/out/verbose.log.gz"
+      # Where the build spent its time (open in chrome://tracing or ui.perfetto.dev)
+      - "$IMAGE_DIR/output/out/build.trace.gz"
       - "$SYMBOLS"
     when: always
   tags:
