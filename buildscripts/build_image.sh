@@ -55,12 +55,13 @@ pushd "${IMAGE_DIR}/output" >/dev/null
         make installclean -j${num_procs} || true
         make systemimage vendorimage -j${num_procs} 2>&1
     fi
+
     "./${NOTICE_PYTHON}" build/tools/generate-notice-files.py -s "${OUT}/obj/NOTICE_FILES/src" --title "Lepton Android Licenses" --text "${OUT}/NOTICE.txt"
 
     # Convert sparse images to dense images that we can mount.  Place them in our root directory.
     rm -f "${IMAGE_DIR}/system.img" "${IMAGE_DIR}/vendor.img"
     simg2img "${OUT}/system.img" "${IMAGE_DIR}/system.img"
     simg2img "${OUT}/vendor.img" "${IMAGE_DIR}/vendor.img"
-    tar --zstd -cf "${REPO_ROOT}/symbols.tar.zst" -C "${OUT}/symbols" .
+    tar -I 'zstd -T0' -cf "${REPO_ROOT}/symbols.tar.zst" -C "${OUT}/symbols" .
     cp "${OUT}/NOTICE.txt" "${IMAGE_DIR}"
 popd >/dev/null

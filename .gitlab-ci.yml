@@ -44,6 +44,10 @@ build-compat-tool-job:
     CACHE_TRANSFER_BUFFER_SIZE: "16777216"
     FF_USE_PARALLEL_CACHE_TRANSFER: "true"
     TRANSFER_METER_FREQUENCY: "2s"
+    # The images (squashfs) and symbols.tar.zst are compressed already: zip the artifacts
+    # without compressing them again, and in parallel.
+    FF_USE_FASTZIP: "true"
+    ARTIFACT_COMPRESSION_LEVEL: "fastest"
 
   rules:
     - if: '$CI_COMMIT_TAG'
@@ -157,6 +161,10 @@ build-rootfs-14-job:
     - ./.ci_scripts/${DEPENDENCIES_SCRIPT}
     - ./.ci_scripts/${PREPARE_SCRIPT}
     - test -f rootfs.tar.zst
+  variables:
+    # Parallel extraction of the build-rootfs artifacts; rootfs.tar.zst is compressed already
+    FF_USE_FASTZIP: "true"
+    ARTIFACT_COMPRESSION_LEVEL: "fastest"
   artifacts:
     paths:
       - rootfs.tar.zst
