@@ -3,7 +3,7 @@
 # Deploy the compat tool, the Android rootfs and the sysbake of a GitLab pipeline
 # to a device.
 #
-# Usage: deploy-pipeline.sh <11|14> <pipeline id or URL> [device IP or host name]
+# Usage: deploy-pipeline.sh [--symbols] <11|14> <pipeline id or URL> [device IP or host name]
 #
 # Downloads compat_tool.tar.zst (build-compat-tool-job) and rootfs.tar.zst
 # (prepare-rootfs-job for Android 11, prepare-rootfs-14-job for Android 14) from
@@ -16,6 +16,18 @@
 # install/sysbake.tar.zst (extracted to sysbake/), sysbake.xattrs and the boot
 # permission files sysbake.acl and rootfs-boot.acl. The full permission files
 # compat_tool.acl and images/rootfs.acl are part of the tarballs.
+#
+# With --symbols (or -s) it also deploys the debug symbols of the Android image:
+# symbols.tar.zst of build-rootfs-job (Android 11) or build-rootfs-14-job
+# (Android 14) gets unpacked here, and every binary in it with a build id is
+# copied to ~/.cache/debuginfod_client/<build id>.debug on the device. That is
+# the cache of the debuginfod client that symbolizes crash backtraces in
+# Lepton's containers (lepton mounts it as /debuginfo.cache in developer mode),
+# and the client uses files there without asking any debuginfod server. So this
+# works with the lepton of any pipeline, without changing it or Steam's
+# environment. The symbols that the previous --symbols deploy of the same
+# Android version put there are removed (unless the other version uses them).
+# Needs python3 here.
 #
 # Fails before changing anything on the device if one of these jobs did not
 # succeed or lacks one of these artifacts.
@@ -40,12 +52,20 @@ usage() {
     exit 1
 }
 
+WITH_SYMBOLS=false
+while [[ $# -gt 0 && "${1}" == -* ]]; do
+    case "${1}" in
+        -s|--symbols) WITH_SYMBOLS=true; shift ;;
+        --) shift; break ;;
+        *) echo "Unknown option '${1}'" >&2; usage ;;
+    esac
+done
 [[ $# -eq 2 || $# -eq 3 ]] || usage
 ANDROID_VERSION="${1}"
 PIPELINE="${2}"
 case "${ANDROID_VERSION}" in
-    11) ROOTFS_JOB=prepare-rootfs-job;    SYSBAKE_JOB=sysbake-job;    CD_COMMAND=cdf ;;
-    14) ROOTFS_JOB=prepare-rootfs-14-job; SYSBAKE_JOB=sysbake-14-job; CD_COMMAND=cdf14 ;;
+    11) ROOTFS_JOB=prepare-rootfs-job;    SYSBAKE_JOB=sysbake-job;    SYMBOLS_JOB=build-rootfs-job;    CD_COMMAND=cdf ;;
+    14) ROOTFS_JOB=prepare-rootfs-14-job; SYSBAKE_JOB=sysbake-14-job; SYMBOLS_JOB=build-rootfs-14-job; CD_COMMAND=cdf14 ;;
     *) echo "Android version must be 11 or 14, not '${ANDROID_VERSION}'" >&2; usage ;;
 esac
 if [[ $# -eq 3 ]]; then
@@ -80,6 +100,11 @@ API="${GITLAB_URL%/}/api/v4/projects/${GITLAB_PROJECT//\//%2F}"
 for tool in curl jq zstd rsync ssh base64; do
     command -v "${tool}" >/dev/null || { echo "${tool} is not installed" >&2; exit 1; }
 done
+SYMBOLS_BY_BUILD_ID="$(dirname -- "${BASH_SOURCE[0]}")/symbols-by-build-id.py"
+if [[ "${WITH_SYMBOLS}" == true ]]; then
+    command -v python3 >/dev/null || { echo "--symbols needs python3, which is not installed" >&2; exit 1; }
+    [[ -f "${SYMBOLS_BY_BUILD_ID}" ]] || { echo "${SYMBOLS_BY_BUILD_ID} is missing" >&2; exit 1; }
+fi
 
 if [[ -z "${GITLAB_TOKEN:-}" && -f "${HOME}/.config/gitlab.token" ]]; then
     GITLAB_TOKEN="$(tr -d '[:space:]' < "${HOME}/.config/gitlab.token")"
@@ -136,6 +161,9 @@ if ! "${SSH[@]}" "${DEVICE}" "d='${TARGET_DIR}'
     echo "${DEVICE}:${TARGET_DIR} (from ${CD_COMMAND}) is neither empty nor a Lepton install; not emptying it" >&2
     exit 1
 fi
+if [[ "${WITH_SYMBOLS}" == true ]] && ! "${SSH[@]}" "${DEVICE}" 'test -e /etc/steamos-devkit-enabled'; then
+    echo "Note: ${DEVICE} is not in developer mode; Lepton only uses the debug symbols in developer mode" >&2
+fi
 echo "Deploying pipeline ${PIPELINE_ID} (Android ${ANDROID_VERSION}) to ${DEVICE}:${TARGET_DIR}"
 
 echo "Looking up the jobs of pipeline ${PIPELINE_ID} ..."
@@ -158,6 +186,9 @@ job_id() {
 COMPAT_TOOL_JOB_ID="$(job_id "${COMPAT_TOOL_JOB}")"
 ROOTFS_JOB_ID="$(job_id "${ROOTFS_JOB}")"
 SYSBAKE_JOB_ID="$(job_id "${SYSBAKE_JOB}")"
+if [[ "${WITH_SYMBOLS}" == true ]]; then
+    SYMBOLS_JOB_ID="$(job_id "${SYMBOLS_JOB}")"
+fi
 
 CACHE_DIR="${LEPTON_DEPLOY_CACHE:-${XDG_CACHE_HOME:-${HOME}/.cache}/lepton-deploy}/pipeline-${PIPELINE_ID}-android${ANDROID_VERSION}"
 mkdir -p "${CACHE_DIR}"
@@ -208,6 +239,39 @@ for name in sysbake.xattrs sysbake.acl rootfs-boot.acl; do
     fetch_file "${SYSBAKE_JOB_ID}" "install/${name}"
     SYSBAKE_FILES+=("${CACHE_DIR}/${name}")
 done
+# fetch_symbols: download symbols.tar.zst of the rootfs build job and turn it
+# into symbols-by-build-id/<build id>.debug, listed in symbols-by-build-id.list
+# (written last, so it marks a complete result).
+fetch_symbols() {
+    local by_id="${CACHE_DIR}/symbols-by-build-id"
+    if [[ -f "${by_id}.list" ]]; then
+        echo "Debug symbols already downloaded"
+        return
+    fi
+    if [[ ! -f "${CACHE_DIR}/symbols.tar.zst" ]]; then
+        echo "Downloading symbols.tar.zst from job ${SYMBOLS_JOB_ID} ..."
+        if ! api --progress-bar --output "${CACHE_DIR}/symbols.tar.zst.part" \
+                "${API}/jobs/${SYMBOLS_JOB_ID}/artifacts/image-${ANDROID_VERSION}/symbols.tar.zst"; then
+            rm -f "${CACHE_DIR}/symbols.tar.zst.part"
+            echo "Could not download the artifact symbols.tar.zst of job ${SYMBOLS_JOB_ID}" >&2
+            exit 1
+        fi
+        mv "${CACHE_DIR}/symbols.tar.zst.part" "${CACHE_DIR}/symbols.tar.zst"
+    fi
+    echo "Unpacking symbols.tar.zst and sorting it by build id ..."
+    rm -rf "${CACHE_DIR}/symbols" "${by_id}"
+    mkdir "${CACHE_DIR}/symbols"
+    unzstd -c -q "${CACHE_DIR}/symbols.tar.zst" | tar -C "${CACHE_DIR}/symbols" -xf -
+    python3 -B "${SYMBOLS_BY_BUILD_ID}" "${CACHE_DIR}/symbols" "${by_id}"
+    # The .debug files are hard links (or copies), the tree is not needed anymore.
+    rm -rf "${CACHE_DIR}/symbols" "${CACHE_DIR}/symbols.tar.zst"
+    (cd "${by_id}" && find . -maxdepth 1 -name '*.debug' -printf '%f\n' | sort) > "${by_id}.list.part"
+    mv "${by_id}.list.part" "${by_id}.list"
+}
+
+if [[ "${WITH_SYMBOLS}" == true ]]; then
+    fetch_symbols
+fi
 fetch "${COMPAT_TOOL_JOB_ID}" compat_tool
 fetch "${ROOTFS_JOB_ID}" rootfs
 fetch "${SYSBAKE_JOB_ID}" sysbake install
@@ -230,5 +294,37 @@ echo "Emptying ${TARGET_DIR} and extracting them into it ..."
 
 echo "Copying sysbake.xattrs, sysbake.acl and rootfs-boot.acl to ${DEVICE}:${TARGET_DIR} ..."
 rsync --chmod=F644 -e "${SSH[*]}" "${SYSBAKE_FILES[@]}" "${DEVICE}:${TARGET_DIR}/"
+
+if [[ "${WITH_SYMBOLS}" == true ]]; then
+    REMOTE_DEBUGINFO_CACHE=/home/steamos/.cache/debuginfod_client
+    # Which .debug files each Android version's last --symbols deploy put
+    # there; kept outside of the cache, which debuginfod clients may clean.
+    REMOTE_SYMBOLS_STATE=/home/steamos/.local/share/lepton-deploy
+    echo "Removing the debug symbols of the previous deploy from ${DEVICE}:${REMOTE_DEBUGINFO_CACHE} ..."
+    "${SSH[@]}" "${DEVICE}" "mkdir -p '${REMOTE_DEBUGINFO_CACHE}' '${REMOTE_SYMBOLS_STATE}'"
+    rsync -e "${SSH[*]}" "${CACHE_DIR}/symbols-by-build-id.list" \
+        "${DEVICE}:${REMOTE_SYMBOLS_STATE}/symbols-android${ANDROID_VERSION}.list.new"
+    "${SSH[@]}" "${DEVICE}" bash -s -- "${REMOTE_DEBUGINFO_CACHE}" "${REMOTE_SYMBOLS_STATE}" "${ANDROID_VERSION}" <<'REMOTE'
+set -euo pipefail
+CACHE="$1" STATE="$2" VERSION="$3"
+OLD="${STATE}/symbols-android${VERSION}.list"
+NEW="${OLD}.new"
+if [[ -f "${OLD}" ]]; then
+    # Keep what this deploy or another Android version's deploy still needs.
+    KEEP="$(mktemp)"
+    trap 'rm -f "${KEEP}"' EXIT
+    for list in "${STATE}"/symbols-android*.list "${NEW}"; do
+        [[ "${list}" == "${OLD}" || ! -f "${list}" ]] || cat "${list}"
+    done | sort -u > "${KEEP}"
+    sort -u "${OLD}" | comm -23 - "${KEEP}" | while read -r name; do
+        [[ "${name}" =~ ^[0-9a-f]+\.debug$ ]] && rm -f "${CACHE}/${name}"
+    done
+fi
+mv "${NEW}" "${OLD}"
+REMOTE
+    echo "Copying the debug symbols to ${DEVICE}:${REMOTE_DEBUGINFO_CACHE} ..."
+    rsync -rt --info=progress2 --chmod=F644 -e "${SSH[*]}" \
+        "${CACHE_DIR}/symbols-by-build-id/" "${DEVICE}:${REMOTE_DEBUGINFO_CACHE}/"
+fi
 
 echo "Done: pipeline ${PIPELINE_ID} (Android ${ANDROID_VERSION}) is in ${DEVICE}:${TARGET_DIR}"
