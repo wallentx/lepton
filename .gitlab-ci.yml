@@ -77,7 +77,10 @@ build-compat-tool-job:
         if [ -z "$PREVIOUS_TAG" ]; then
           echo "build-rootfs: no previous tag found, forcing rebuild"
           eval "${ROOTFS_VERSION_VAR}=''"
-        elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" image-common "$BUILD_SCRIPT" "$DEPENDENCIES_SCRIPT"; then
+        # Everything the rootfs build uses (the 14 dependencies script runs the 11 one)
+        elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" image-common \
+            ".ci_scripts/$BUILD_SCRIPT" ".ci_scripts/$DEPENDENCIES_SCRIPT" .ci_scripts/install-build-rootfs-11-dependencies.sh \
+            buildscripts/common.sh buildscripts/build_image.sh buildscripts/update_repositories.sh buildscripts/copy_vendored_projects.sh; then
           echo "build-rootfs: rootfs changed vs $PREVIOUS_TAG, forcing rebuild"
           eval "${ROOTFS_VERSION_VAR}=''"
         else
