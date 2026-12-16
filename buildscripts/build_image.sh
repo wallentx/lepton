@@ -49,10 +49,18 @@ pushd "${IMAGE_DIR}/output" >/dev/null
     num_procs=$(nproc)
     if [[ "$IS_CI" == "true" ]]; then
         make installclean -j${num_procs} | grep --line-buffered -o "[0-9]\+%" | stdbuf -oL -eL uniq || true
+        # PREBUILD_TARGETS (image.conf); if this fails, the image build below shows the error
+        if (( ${#PREBUILD_TARGETS[@]} )); then
+            echo "Building host tools first: ${PREBUILD_TARGETS[*]##*/}"
+            make "${PREBUILD_TARGETS[@]}" -j${num_procs} 2>&1 | grep --line-buffered -o "[0-9]\+%" | stdbuf -oL -eL uniq || true
+        fi
         echo "Starting build... (logs will be in output/out/verbose.log.gz)"
         make systemimage vendorimage -j${num_procs} 2>&1 | grep --line-buffered -o "[0-9]\+%" | stdbuf -oL -eL uniq
     else
         make installclean -j${num_procs} || true
+        if (( ${#PREBUILD_TARGETS[@]} )); then
+            make "${PREBUILD_TARGETS[@]}" -j${num_procs} 2>&1 || true
+        fi
         make systemimage vendorimage -j${num_procs} 2>&1
     fi
 
