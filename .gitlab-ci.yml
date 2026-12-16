@@ -32,20 +32,63 @@ build-compat-tool-job:
     paths:
       - compat_tool.tar.zst
 
-# Build the container the build-rootfs job runs in (builder_image/Containerfile, the same as
-# buildscripts/do_build.sh does locally) and push it to this project's container registry. Only when
-# its inputs changed: on main, in the push (tagged main); anywhere else, compared to main (tagged
-# for the pipeline and deleted again by the builder-image-cleanup job). Otherwise the build-rootfs
-# job uses the image of main. To rebuild it anyway, e.g. for Ubuntu updates, run a pipeline with
-# REBUILD_BUILDER_IMAGE=true.
-.builder-image-job:
+# Container images the CI jobs run in, built with kaniko (no privileged runner needed) into this
+# project's container registry. An image is only built when its inputs changed: on main, in the
+# push (tagged main); anywhere else, compared to main (tagged <branch>-<pipeline id>, and deleted
+# again by its cleanup job once the jobs that use it succeeded; after a failure it stays, so
+# retrying them works). The jobs that use an image run in its main tag, unless the pipeline built
+# one: they get its tag in the dotenv variable named by TAG_VARIABLE.
+.ci-image-job:
   stage: build
   image:
-    # kaniko builds images without a privileged runner; -debug has the shell CI needs
+    # -debug has the shell CI needs
     name: ${CI_REGISTRY}/mirrors/kaniko:debug
     entrypoint: [""]
   variables:
     GIT_SUBMODULE_STRATEGY: none
+    KANIKO_ARGS: ""
+  script:
+    - |
+      if [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH}" ]; then
+        IMAGE_TAG=main
+      else
+        IMAGE_TAG="${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
+      fi
+      mkdir -p /kaniko/.docker
+      printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}\n' \
+        "${CI_REGISTRY}" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" > /kaniko/.docker/config.json
+      /kaniko/executor \
+        --context "${CI_PROJECT_DIR}/${IMAGE_CONTEXT}" \
+        --dockerfile "${CI_PROJECT_DIR}/${IMAGE_CONTAINERFILE}" \
+        ${KANIKO_ARGS} \
+        --destination "${CI_REGISTRY_IMAGE}/${IMAGE_REPOSITORY}:${IMAGE_TAG}"
+      echo "${TAG_VARIABLE}=${IMAGE_TAG}" > ci-image.env
+  artifacts:
+    reports:
+      dotenv: ci-image.env
+
+.ci-image-cleanup-job:
+  stage: .post
+  image: alpine:3
+  variables:
+    GIT_STRATEGY: none
+  allow_failure: true
+  script:
+    - apk add --no-cache curl jq
+    - |
+      IMAGE_TAG="${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
+      REPOSITORY_ID="$(curl -fsS --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/registry/repositories?per_page=100" \
+        | jq -r --arg name "${IMAGE_REPOSITORY}" '.[] | select(.name == $name) | .id')"
+      curl -fsS --request DELETE --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/registry/repositories/${REPOSITORY_ID}/tags/${IMAGE_TAG}"
+      echo "Deleted ${IMAGE_REPOSITORY}:${IMAGE_TAG}"
+
+# The container the build-rootfs job runs in (builder_image/Containerfile, the same as
+# buildscripts/do_build.sh builds locally). To rebuild it anyway, e.g. for Ubuntu updates, run a
+# pipeline with REBUILD_BUILDER_IMAGE=true.
+.builder-image-job:
+  extends: .ci-image-job
   rules:
     - if: $REBUILD_BUILDER_IMAGE == "true"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -57,45 +100,28 @@ build-compat-tool-job:
     - changes:
         paths: *builder-image-inputs
         compare_to: refs/heads/main
-  script:
+  variables:
+    IMAGE_CONTEXT: ""
+    IMAGE_CONTAINERFILE: builder_image/Containerfile
+    TAG_VARIABLE: BUILDER_TAG
+  before_script:
     - |
-      ANDROID_VERSION="$(sed -n 's/^ANDROID_VERSION=//p' "${IMAGE_DIR}/image.conf")"
-      if [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH}" ]; then
-        BUILDER_TAG=main
-      else
-        BUILDER_TAG="${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
-      fi
-      BUILDER_IMAGE="${CI_REGISTRY_IMAGE}/lepton-builder-${IMAGE_DIR}:${BUILDER_TAG}"
-      mkdir -p /kaniko/.docker
-      printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}\n' \
-        "${CI_REGISTRY}" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" > /kaniko/.docker/config.json
-      /kaniko/executor \
-        --context "${CI_PROJECT_DIR}" \
-        --dockerfile "${CI_PROJECT_DIR}/builder_image/Containerfile" \
-        --build-arg "ANDROID_VERSION=${ANDROID_VERSION}" \
-        --destination "${BUILDER_IMAGE}"
-      echo "BUILDER_TAG=${BUILDER_TAG}" > builder-image.env
-  artifacts:
-    reports:
-      dotenv: builder-image.env
+      KANIKO_ARGS="--build-arg ANDROID_VERSION=$(sed -n 's/^ANDROID_VERSION=//p' "${IMAGE_DIR}/image.conf")"
 
 builder-image-job:
   extends: .builder-image-job
   variables:
     IMAGE_DIR: image-11
+    IMAGE_REPOSITORY: lepton-builder-image-11
 
 builder-image-14-job:
   extends: .builder-image-job
   variables:
     IMAGE_DIR: image-14
+    IMAGE_REPOSITORY: lepton-builder-image-14
 
-# Delete the builder image a branch, merge request or tag pipeline built for itself, once the
-# build-rootfs job that runs in it succeeded (after a failure it stays, so retrying the job works).
 .builder-image-cleanup-job:
-  stage: .post
-  image: alpine:3
-  variables:
-    GIT_STRATEGY: none
+  extends: .ci-image-cleanup-job
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: never
@@ -103,16 +129,6 @@ builder-image-14-job:
     - changes:
         paths: *builder-image-inputs
         compare_to: refs/heads/main
-  allow_failure: true
-  script:
-    - apk add --no-cache curl jq
-    - |
-      REPOSITORY_ID="$(curl -fsS --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/registry/repositories?per_page=100" \
-        | jq -r --arg name "lepton-builder-${IMAGE_DIR}" '.[] | select(.name == $name) | .id')"
-      curl -fsS --request DELETE --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/registry/repositories/${REPOSITORY_ID}/tags/${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
-      echo "Deleted lepton-builder-${IMAGE_DIR}:${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
 
 builder-image-cleanup-job:
   extends: .builder-image-cleanup-job
@@ -120,7 +136,7 @@ builder-image-cleanup-job:
     - job: build-rootfs-job
       artifacts: false
   variables:
-    IMAGE_DIR: image-11
+    IMAGE_REPOSITORY: lepton-builder-image-11
 
 builder-image-cleanup-14-job:
   extends: .builder-image-cleanup-job
@@ -128,7 +144,46 @@ builder-image-cleanup-14-job:
     - job: build-rootfs-14-job
       artifacts: false
   variables:
-    IMAGE_DIR: image-14
+    IMAGE_REPOSITORY: lepton-builder-image-14
+
+# The container the test jobs run in (tests_image/Containerfile): the SteamOS image with the test
+# dependencies installed. It's built on the SteamOS image of that time, so run a pipeline on main
+# with REBUILD_TESTS_IMAGE=true (e.g. a pipeline schedule) to test on newer SteamOS images.
+tests-image-job:
+  extends: .ci-image-job
+  rules:
+    - if: $REBUILD_TESTS_IMAGE == "true"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: &tests-image-inputs
+        - tests_image/Containerfile
+        - .ci_scripts/install-tests-dependencies.sh
+    - changes:
+        paths: *tests-image-inputs
+        compare_to: refs/heads/main
+  variables:
+    IMAGE_REPOSITORY: lepton-tests
+    IMAGE_CONTEXT: .ci_scripts
+    IMAGE_CONTAINERFILE: tests_image/Containerfile
+    TAG_VARIABLE: TESTS_IMAGE_TAG
+  tags:
+    - aarch64-linux-docker-privileged
+
+tests-image-cleanup-job:
+  extends: .ci-image-cleanup-job
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: never
+    - if: $REBUILD_TESTS_IMAGE == "true"
+    - changes:
+        paths: *tests-image-inputs
+        compare_to: refs/heads/main
+  needs:
+    - job: tests-job
+      artifacts: false
+    - job: tests-14-job
+      artifacts: false
+  variables:
+    IMAGE_REPOSITORY: lepton-tests
 
 .build-rootfs-job:
   stage: build
@@ -378,10 +433,11 @@ build-test-apk-job:
       # Run the repeated start test on a heavier runner
       - RUNNER_TAG: aarch64-linux-docker-heavy-privileged
         SHARD: [15]
-  image: registry.gitlab.steamos.cloud/deckard/deckardos/holo/steamos-arm64-vr-sysimg-main:latest
+  # The tests image of main, or the one this pipeline built (TESTS_IMAGE_TAG from the dotenv report
+  # of the tests-image job, which takes precedence over the default below)
+  image: $CI_REGISTRY_IMAGE/lepton-tests:$TESTS_IMAGE_TAG
   script:
     - modprobe binder_linux
-    - ./.ci_scripts/install-tests-dependencies.sh
     - mount --make-rshared /
     - mkdir -p /run/user
     - mkdir -p /home
@@ -399,6 +455,7 @@ build-test-apk-job:
     - runuser -u steamos -- bash -c "./.ci_scripts/run-tests.sh $CI_NODE_INDEX"
   variables:
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+    TESTS_IMAGE_TAG: "main"
   tags:
     - $RUNNER_TAG
   artifacts:
@@ -412,6 +469,8 @@ build-test-apk-job:
 tests-job:
   extends: .tests-job
   needs:
+    - job: tests-image-job
+      optional: true
     - sysbake-job
     - build-compat-tool-job
     - prepare-rootfs-job
@@ -420,6 +479,8 @@ tests-job:
 tests-14-job:
   extends: .tests-job
   needs:
+    - job: tests-image-job
+      optional: true
     - sysbake-14-job
     - build-compat-tool-job
     - prepare-rootfs-14-job
