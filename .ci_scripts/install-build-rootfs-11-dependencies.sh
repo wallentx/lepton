@@ -11,6 +11,8 @@ cat "${REPO_ROOT}/buildscripts/valve_bashrc.preamble" >> ~/.bashrc
 cat ~/.bashrc-original >> ~/.bashrc
 
 PACKAGES=(
+      unzip tmux
+
       bc bison bsdmainutils build-essential ccache cgpt clang
       cron curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick
       kmod lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool

@@ -165,8 +165,6 @@ builder-image-cleanup-14-job:
 
   script:
     - |
-      apt-get -qq update && apt-get install -y git python3 curl unzip tmux
-
       if [[ -n "${CI_COMMIT_TAG:-}" ]] || [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ "${CI_COMMIT_BRANCH:-}" == "main" ]]; then
         # Ensure tags are available for comparison in CI environments with shallow clones
         git fetch --tags --force --prune origin >/dev/null 2>&1 || true
