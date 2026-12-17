@@ -10,10 +10,10 @@ Change-Id: If0d4732f7a2a7bc10959b2ed2ed71a481ad66bd1
  debuggerd/libdebuggerd/utility.cpp            |  72 +++++---
  debuggerd/tombstoned/tombstoned.cpp           |   2 +-
  libunwindstack/Android.bp                     |  40 +++-
- libunwindstack/Unwinder.cpp                   | 144 ++++++++++++++-
+ libunwindstack/Unwinder.cpp                   | 146 ++++++++++++++-
  libunwindstack/debuginfod_client.h            | 173 ++++++++++++++++++
  libunwindstack/include/unwindstack/Unwinder.h |   4 +-
- 8 files changed, 401 insertions(+), 38 deletions(-)
+ 8 files changed, 403 insertions(+), 38 deletions(-)
  create mode 100644 libunwindstack/debuginfod_client.h
 
 diff --git a/debuggerd/Android.bp b/debuggerd/Android.bp
@@ -260,7 +260,7 @@ index 1bb031947..507f181df 100644
  namespace unwindstack {
  
  // Inject extra 'virtual' frame that represents the dex pc data.
-@@ -307,7 +328,114 @@ void Unwinder::Unwind(const std::vector<std::string>* initial_map_names_to_skip,
+@@ -307,7 +328,116 @@ void Unwinder::Unwind(const std::vector<std::string>* initial_map_names_to_skip,
    }
  }
  
@@ -310,10 +310,12 @@ index 1bb031947..507f181df 100644
 +  uint32_t line;
 +  uint32_t column;
 +
-+  llvm::symbolize::LLVMSymbolizer::Options opts;
-+  llvm::symbolize::LLVMSymbolizer symbolizer(opts);
++  // Kept, so that the debug info of a file is only read once per process,
++  // not once per frame.
++  static llvm::symbolize::LLVMSymbolizer* symbolizer =
++      new llvm::symbolize::LLVMSymbolizer(llvm::symbolize::LLVMSymbolizer::Options());
 +
-+  auto result = symbolizer.symbolizeCode(debug_path, frame.rel_pc);
++  auto result = symbolizer->symbolizeCode(debug_path, frame.rel_pc);
 +
 +  if (!result) {
 +      return;
@@ -376,7 +378,7 @@ index 1bb031947..507f181df 100644
    std::string data;
    if (regs_->Is32Bit()) {
      data += android::base::StringPrintf("  #%02zu pc %08" PRIx64, frame.num, frame.rel_pc);
-@@ -350,14 +478,24 @@ std::string Unwinder::FormatFrame(const FrameData& frame) const {
+@@ -350,14 +480,24 @@ std::string Unwinder::FormatFrame(const FrameData& frame) const {
        data += " (BuildId: " + build_id + ')';
      }
    }
