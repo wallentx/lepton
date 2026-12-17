@@ -488,9 +488,14 @@ function generate_zygote_launch_rc()
 
     podman_mount_entry "${STEAM_LOG_PATH}" "${STEAM_LOG_PATH}" rw
 
-    # Tell Mesa where to slurp up its shaders
-    #println "    setenv MESA_SHADER_CACHE_DIR /data/shaders" >> "${ZYGOTE_LAUNCH_RC}"
-    println "    setenv Steam3Master $(podman_subnet).1:57343" >> "${ZYGOTE_LAUNCH_RC}"
+    # If we're on a Steam new enough to use the unix domain socket, use that!  Otherwise, fall back to TCP.
+    local STEAM_SOCKET_PATH="${HOME}/.steam/Steam3Master.sock"
+    if [[ -S "${STEAM_SOCKET_PATH}" ]]; then
+        podman_mount_entry "${STEAM_SOCKET_PATH}" "${STEAM_SOCKET_PATH}" rw
+    else
+        STEAM_SOCKET_PATH="$(podman_subnet).1:57343"
+    fi
+    println "    setenv Steam3Master ${STEAM_SOCKET_PATH}" >> "${ZYGOTE_LAUNCH_RC}"
 
     chmod 0644 "${ZYGOTE_LAUNCH_RC}"
     podman_mount_entry "${ZYGOTE_LAUNCH_RC}" "/system/etc/init/hw/init.zygote64.rc" ro,U
