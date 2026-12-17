@@ -267,7 +267,7 @@ tests-image-cleanup-job:
       test -f "$IMAGE_DIR"/vendor.img || exit 1
       test -f "$IMAGE_DIR"/NOTICE.txt || exit 1
       test -f "$IMAGE_DIR"/version.txt || exit 1
-      test -f "${SYMBOLS}" || exit 1 || exit 1
+      test -f "$IMAGE_DIR/${SYMBOLS}" || exit 1 || exit 1
   artifacts:
     paths:
       - "$IMAGE_DIR/system.img"
@@ -277,7 +277,7 @@ tests-image-cleanup-job:
       - "$IMAGE_DIR/output/out/verbose.log.gz"
       # Where the build spent its time (open in chrome://tracing or ui.perfetto.dev)
       - "$IMAGE_DIR/output/out/build.trace.gz"
-      - "$SYMBOLS"
+      - "$IMAGE_DIR/$SYMBOLS"
     when: always
   tags:
     - x86_64-linux-kvm-docker-largedisk

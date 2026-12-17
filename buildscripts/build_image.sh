@@ -70,6 +70,6 @@ pushd "${IMAGE_DIR}/output" >/dev/null
     rm -f "${IMAGE_DIR}/system.img" "${IMAGE_DIR}/vendor.img"
     simg2img "${OUT}/system.img" "${IMAGE_DIR}/system.img"
     simg2img "${OUT}/vendor.img" "${IMAGE_DIR}/vendor.img"
-    tar -I 'zstd -T0' -cf "${REPO_ROOT}/symbols.tar.zst" -C "${OUT}/symbols" .
+    tar -I 'zstd -T0' -cf "${IMAGE_DIR}/symbols.tar.zst" -C "${OUT}/symbols" .
     cp "${OUT}/NOTICE.txt" "${IMAGE_DIR}"
 popd >/dev/null
