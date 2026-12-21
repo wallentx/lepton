@@ -93,7 +93,7 @@ tar --xattrs --zstd -cf "${OWD}"/install/sysbake.tar.zst -C "${WORKDIR}"/sysbake
 
 pushd "${WORKDIR}"
 # Delete symlinks to avoid issues with getfacl
-find . ! -e {} \; -delete
+find . -type l -delete
 getfattr -R -d -m '-' sysbake > "${OWD}"/install/sysbake.xattrs
 "${OWD}"/.ci_scripts/save-boot-permissions.sh "${WORKDIR}" "${OWD}"/install
 popd
