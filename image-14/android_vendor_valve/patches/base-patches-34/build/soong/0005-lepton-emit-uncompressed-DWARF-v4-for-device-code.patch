@@ -1,0 +1,70 @@
+From 715d469f2e93128f198237a0c3125ca6f31b6611 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Mon, 21 Dec 2026 20:26:52 +0200
+Subject: [PATCH] lepton: emit uncompressed DWARF v4 for device code.
+
+crash_dump symbolizes backtraces with the LLVM of external/llvm, which
+is LLVM 3.9: it can't read DWARF v5 nor zstd compressed debug sections,
+so every native frame came out as <invalid>:0:0. Emit DWARF v4 and don't
+compress the debug sections of device code (host code stays compressed).
+---
+ cc/config/global.go   | 14 ++++++--------
+ rust/config/global.go |  3 ++-
+ 2 files changed, 8 insertions(+), 9 deletions(-)
+
+diff --git a/cc/config/global.go b/cc/config/global.go
+index b21d56c2c4..5f7b05231a 100644
+--- a/cc/config/global.go
++++ b/cc/config/global.go
+@@ -115,8 +115,9 @@ var (
+ 		// not emit the table by default on Android since NDK still uses GNU binutils.
+ 		"-faddrsig",
+ 
+-		// Emit debugging data in a modern format (DWARF v5).
+-		"-fdebug-default-version=5",
++		// Lepton: emit DWARF v4, crash_dump's symbolizer (external/llvm, LLVM 3.9)
++		// can't read DWARF v5.
++		"-fdebug-default-version=4",
+ 
+ 		// Force clang to always output color diagnostics. Ninja will strip the ANSI
+ 		// color codes if it is not running in a terminal.
+@@ -140,9 +141,6 @@ var (
+ 		// Using simple template names reduces the size of debug builds.
+ 		"-gsimple-template-names",
+ 
+-		// Use zstd to compress debug data.
+-		"-gz=zstd",
+-
+ 		// Make paths in deps files relative.
+ 		"-no-canonical-prefixes",
+ 	}
+@@ -205,9 +203,9 @@ var (
+ 		"-Wl,--exclude-libs,libunwind.a",
+ 	}
+ 
+-	deviceGlobalLldflags = append(append(deviceGlobalLdflags, commonGlobalLldflags...),
+-		"-Wl,--compress-debug-sections=zstd",
+-	)
++	// Lepton: no compressed debug sections, crash_dump's symbolizer (external/llvm,
++	// LLVM 3.9) can't read zstd compressed ones.
++	deviceGlobalLldflags = append(deviceGlobalLdflags, commonGlobalLldflags...)
+ 
+ 	hostGlobalCflags = []string{}
+ 
+diff --git a/rust/config/global.go b/rust/config/global.go
+index 418eca4558..7ba1888fa5 100644
+--- a/rust/config/global.go
++++ b/rust/config/global.go
+@@ -87,7 +87,8 @@ var (
+ 		"-Wl,--use-android-relr-tags",
+ 		"-Wl,--no-undefined",
+ 		"-B${cc_config.ClangBin}",
+-		"-Wl,--compress-debug-sections=zstd",
++		// Lepton: no compressed debug sections, crash_dump's symbolizer
++		// (external/llvm, LLVM 3.9) can't read zstd compressed ones.
+ 	}
+ )
+ 
+-- 
+2.55.0
+
