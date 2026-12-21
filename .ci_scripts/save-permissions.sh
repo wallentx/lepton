@@ -15,10 +15,7 @@ pushd "${DIR}" > /dev/null
 TMP_FILE="$(mktemp)"
 trap 'rm -f "${TMP_FILE}"' EXIT
 
-find . -mindepth 1 \
-    \( -type l -prune \) -o \
-    \( ! -path "./${ACL_FILE}" -printf '%P\0' \) |
-    xargs -0 -r getfacl --physical --numeric -- |
+getfacl --physical --numeric -R . |
     grep -v -e '^# owner: ' -e '^# group: ' > "${TMP_FILE}"
 
 # The ACL file goes into DIR, as its paths are relative to DIR.
