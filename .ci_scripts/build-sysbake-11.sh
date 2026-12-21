@@ -9,8 +9,6 @@ mkdir -p "${WORKDIR}"
 
 pushd "${WORKDIR}"
 
-cat /etc/containers/containers.conf
-
 sudo tee /etc/containers/containers.conf >/dev/null <<'EOF'
 [engine]
 cgroup_manager = "cgroupfs"
