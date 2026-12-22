@@ -217,12 +217,14 @@ function prepare_tests()
 
     export PATH="$(pwd):$PATH"
 
-    export _RED="RED: "
-    export _GREEN="GREEN: "
-    export _PLAIN="PLAIN: "
+    if [[ "${1:-}" != "--keep-colors" ]]; then
+        export _RED="RED: "
+        export _GREEN="GREEN: "
+        export _PLAIN="PLAIN: "
 
-    sed -i "s/_RED=\"\"/_RED=\"RED: \"/g" "$(which lepton)"
-    sed -i "s/_GREEN=\"\"/_GREEN=\"GREEN: \"/g" "$(which lepton)"
-    sed -i "s/_PLAIN=\"\"/_PLAIN=\"PLAIN: \"/g" "$(which lepton)"
+        sed -i "s/_RED=\"\"/_RED=\"RED: \"/g" "$(which lepton)"
+        sed -i "s/_GREEN=\"\"/_GREEN=\"GREEN: \"/g" "$(which lepton)"
+        sed -i "s/_PLAIN=\"\"/_PLAIN=\"PLAIN: \"/g" "$(which lepton)"
+    fi
 }
 
