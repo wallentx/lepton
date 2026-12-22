@@ -5,7 +5,7 @@ set -euo pipefail
 TESTS_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 source "$TESTS_DIR"/test-common.sh
 
-prepare_tests
+prepare_tests --keep-colors
 
 sudo pacman -Sy --noconfirm tesseract tesseract-data imagemagick
 
@@ -26,7 +26,7 @@ screen_deadline=$((SECONDS + 30))
 while true; do
     lepton run test-apk.apk screencap -p > screen.png
 
-    convert screen.png -colorspace RGB -fx "(r > 0.5 && g < 0.2 && b < 0.2) ? 1 : 0" screen_filtered.png
+    convert screen.png -alpha off -colorspace RGB -fx "(r > 0.5 && g < 0.2 && b < 0.2) ? 1 : 0" screen_filtered.png
     convert screen_filtered.png -negate screen_filtered_negated.png
 
     screen_text="$(tesseract screen_filtered_negated.png stdout --psm 7 -c tessedit_char_whitelist=0123456789)"
