@@ -1,10 +1,10 @@
 spec:
   inputs:
     ROOTFS_VERSION:
-      description: "Branch/tag to download rootfs build artifacts from. Empty = run build-rootfs-job, 'latest' = resolve to most recent successful build."
+      description: "Branch/tag to download rootfs build artifacts from. Empty = run build-rootfs-job, 'skip-incremental' = run build-rootfs-job but skip incremental build, 'latest' = resolve to most recent successful build."
       default: "latest"
     ROOTFS14_VERSION:
-      description: "Branch/tag to download android 14 rootfs build artifacts from. Empty = run build-rootfs-14-job, 'latest' = resolve to most recent successful build."
+      description: "Branch/tag to download android 14 rootfs build artifacts from. Empty = run build-rootfs-14-job, 'skip-incremental' = run build-rootfs-job but skip incremental build, 'latest' = resolve to most recent successful build."
       default: "latest"
 
 ---
@@ -192,10 +192,12 @@ tests-image-cleanup-job:
   image: $CI_REGISTRY_IMAGE/lepton-builder-$IMAGE_DIR:$BUILDER_TAG
 
   variables:
-    BUILDER_TAG: "main"
+    BUILDER_TAG: "latest"
     CACHE_POLICY: "pull"
-    CACHE_COMPRESSION_FORMAT: "tarzstd"
-    CACHE_COMPRESSION_LEVEL: "fastest"
+    # zipzstd is the only zstd format that is compressed and extracted in parallel. Its fastest level
+    # is "fast": with "fastest" the runner uses the slower default zstd level.
+    CACHE_COMPRESSION_FORMAT: "zipzstd"
+    CACHE_COMPRESSION_LEVEL: "fast"
     CACHE_CHUNK_SIZE: "33554432"
     CACHE_CONCURRENCY: "16"
     CACHE_TRANSFER_BUFFER_SIZE: "16777216"
@@ -212,11 +214,17 @@ tests-image-cleanup-job:
         CACHE_POLICY: "pull-push"
     - when: on_success
 
+  # The two caches *always* need to be from the same build.
+  # Otherwise we will break reproducible builds.
   cache:
-    key: "android-source-${IMAGE_DIR}"
-    paths:
-      - "${IMAGE_DIR}/output/.repo"
-    policy: $CACHE_POLICY
+    - key: "android-source-${IMAGE_DIR}"
+      paths:
+        - "${IMAGE_DIR}/output/.repo"
+      policy: $CACHE_POLICY
+    - key: "android-out-${IMAGE_DIR}"
+      paths:
+        - "${IMAGE_DIR}/output/out"
+      policy: $CACHE_POLICY
 
   script:
     - |
@@ -224,34 +232,62 @@ tests-image-cleanup-job:
         # Ensure tags are available for comparison in CI environments with shallow clones
         git fetch --tags --force --prune origin >/dev/null 2>&1 || true
 
-        # Find the previous version tag without needing the first parent object
+        # Find the previous version tag
         if [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ "${CI_COMMIT_BRANCH:-}" == "main" ]]; then
           PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
         else
           PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '/^'"$CI_COMMIT_TAG"'$/{n;p;q}' || true)
         fi
 
-        echo "build-rootfs: CI_COMMIT_TAG=${CI_COMMIT_TAG:-}, CI_COMMIT_SHA=${CI_COMMIT_SHA}, CI_COMMIT_BRANCH=${CI_COMMIT_BRANCH:-}, PREVIOUS_TAG=$PREVIOUS_TAG, initial ${ROOTFS_VERSION_VAR}=${!ROOTFS_VERSION_VAR:-}"
+        # Read the indirectly referenced variable
+        ROOTFS_VERSION_VALUE="${!ROOTFS_VERSION_VAR-}"
 
-        if [ -z "$PREVIOUS_TAG" ]; then
+        echo "build-rootfs: CI_COMMIT_TAG=${CI_COMMIT_TAG:-}, CI_COMMIT_SHA=${CI_COMMIT_SHA}, CI_COMMIT_BRANCH=${CI_COMMIT_BRANCH:-}, PREVIOUS_TAG=$PREVIOUS_TAG, initial ${ROOTFS_VERSION_VAR}=${ROOTFS_VERSION_VALUE}"
+
+        SKIP_INCREMENTAL_BUILD=false
+        if [[ "$ROOTFS_VERSION_VALUE" == "skip-incremental" ]]; then
+            SKIP_INCREMENTAL_BUILD=true
+            printf -v "$ROOTFS_VERSION_VAR" '%s' ''
+        fi
+
+        if [[ -z "$PREVIOUS_TAG" ]]; then
           echo "build-rootfs: no previous tag found, forcing rebuild"
-          eval "${ROOTFS_VERSION_VAR}=''"
+          printf -v "$ROOTFS_VERSION_VAR" '%s' ''
+
         # Everything the rootfs build uses (the 14 dependencies script runs the 11 one)
         elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" image-common \
             ".ci_scripts/$BUILD_SCRIPT" ".ci_scripts/$DEPENDENCIES_SCRIPT" .ci_scripts/install-build-rootfs-11-dependencies.sh \
             buildscripts/common.sh buildscripts/build_image.sh buildscripts/update_repositories.sh buildscripts/copy_vendored_projects.sh \
             builder_image; then
           echo "build-rootfs: rootfs changed vs $PREVIOUS_TAG, forcing rebuild"
-          eval "${ROOTFS_VERSION_VAR}=''"
+          printf -v "$ROOTFS_VERSION_VAR" '%s' ''
+
         else
           echo "build-rootfs: no rootfs changes vs $PREVIOUS_TAG, keeping ${ROOTFS_VERSION_VAR}=${!ROOTFS_VERSION_VAR}"
         fi
       fi
 
+      INC_UPDATE_ARGS=("--no-update")
+      # If no manifest changes
+      if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_valve"; then
+        echo "Cannot skip update due to valve manifest changes!"
+        INC_UPDATE_ARGS=()
+      fi
+      if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid"; then
+        echo "Cannot skip update due to waydroid manifest changes!"
+        INC_UPDATE_ARGS=()
+      fi
+
       if [[ -z "${!ROOTFS_VERSION_VAR}" ]]; then
         sed -i "s|https://gitlab.steamos.cloud/|https://${BUILD_TOKEN_USER}:${BUILD_TOKEN_PASSWORD}@gitlab.steamos.cloud/|g" "$MANIFEST"
 
-        ./.ci_scripts/"$BUILD_SCRIPT"
+        if [[ "${SKIP_INCREMENTAL_BUILD}" != "true" ]] && ./.ci_scripts/"$BUILD_SCRIPT" "${INC_UPDATE_ARGS[@]}"; then
+            echo "Incremental build succeeded!"
+        else
+            echo "Incremental build failed or skipped (skipped = ${SKIP_INCREMENTAL_BUILD}), clearing cache and attempting full build!"
+            rm -rf "${IMAGE_DIR}/output/out"
+            ./.ci_scripts/"$BUILD_SCRIPT"
+        fi
       else
         ROOTFS_JOB_ID=$(python3 ./.ci_scripts/resolve-rootfs-version.py "$JOB_NAME" "${!ROOTFS_VERSION_VAR}")
         DOWNLOAD_URL="${CI_API_V4_URL}/projects/deckard%2Flepton/jobs/${ROOTFS_JOB_ID}/artifacts"
@@ -268,6 +304,11 @@ tests-image-cleanup-job:
       test -f "$IMAGE_DIR"/NOTICE.txt || exit 1
       test -f "$IMAGE_DIR"/version.txt || exit 1
       test -f "$IMAGE_DIR/${SYMBOLS}" || exit 1 || exit 1
+
+      # Don't cache what the installclean of the next build deletes anyway
+      rm -rf "${IMAGE_DIR}"/output/out/target/product/*/{system,system_ext,product,vendor,root,recovery,apex,data,testcases}
+      rm -rf "${IMAGE_DIR}"/output/out/target/product/*/obj/{PACKAGING,NOTICE_FILES}
+      rm -rf "${IMAGE_DIR}"/output/out/target/product/*/{*.img,*.zip}
   artifacts:
     paths:
       - "$IMAGE_DIR/system.img"
@@ -455,7 +496,7 @@ build-test-apk-job:
     - runuser -u steamos -- bash -c "./.ci_scripts/run-tests.sh $CI_NODE_INDEX"
   variables:
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
-    TESTS_IMAGE_TAG: "main"
+    TESTS_IMAGE_TAG: "latest"
   tags:
     - $RUNNER_TAG
   artifacts:

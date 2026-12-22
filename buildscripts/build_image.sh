@@ -3,27 +3,81 @@
 # Build system.img and vendor.img of ${IMAGE_DIR} (inside the builder container).
 #   build_image.sh [--ci] [lunch target]
 
-set -eo pipefail
+set -euo pipefail
 
 source "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )/common.sh"
 
 require_container
 
 IS_CI=false
-if [[ "${1:-}" == "--ci" ]]; then
-    source ~/.bashrc
-    IS_CI=true
+DO_UPDATE=true
+LUNCH_TARGET=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --ci)
+            set +u
+            source ~/.bashrc
+            set -euo pipefail
+            IS_CI=true
+            ;;
+        --no-update)
+            DO_UPDATE=false
+            ;;
+        -*)
+            echo "Unknown argument: $1" >&2
+            exit 1
+            ;;
+        *)
+            if [[ -n "$LUNCH_TARGET" ]]; then
+                echo "Only one lunch target is allowed." >&2
+                exit 1
+            fi
+            LUNCH_TARGET="$1"
+            ;;
+    esac
     shift
+done
+
+# The checkout and the patches give all files the current time. Make everything that is unchanged
+# since the cached build look old, so that only the changes are rebuilt. The files copied by
+# copy_vendored_projects.sh always count as changed.
+# The .repo and out caches must be from the same build, otherwise changes would be missed.
+restore_unchanged_file_times()
+{
+    # Nothing to reuse
+    [[ -d out/soong ]] || return 0
+
+    # Projects without the ref are new or replaced by our copies
+    repo forall -v -c '
+        git rev-parse -q --verify refs/lepton/built >/dev/null 2>&1 || exit 0
+        changed=$(git -c core.quotePath=false diff --name-only --no-renames refs/lepton/built HEAD) &&
+        git ls-tree -r -t -z --name-only HEAD | xargs -0 touch -c -h -d 2000-01-01 -- . || exit 1
+        [ -n "$changed" ] || exit 0
+        echo "$REPO_PATH: $(echo "$changed" | wc -l) changed files"
+        { echo "$changed"; echo "$changed" | xargs -d "\n" dirname --; } | xargs -d "\n" touch -c -h --'
+}
+
+if [[ "${IS_CI}" != "false" ]]; then
+    # The cached projects are still at the patched HEAD of the last build, remember it
+    if [[ -d "${IMAGE_DIR}/output/.repo/projects" ]]; then
+        find "${IMAGE_DIR}/output/.repo/projects" -type d -name '*.git' -prune \
+            -exec git --git-dir={} update-ref refs/lepton/built HEAD \;
+    fi
+
+    if [[ "${DO_UPDATE}" == "false" ]]; then
+        echo "Checking out the cached sources"
+        (cd "${IMAGE_DIR}/output" && repo sync -l)
+    else
+        echo "Running 'update_repositories.sh'"
+        "${BUILDSCRIPTS_DIR}/update_repositories.sh" --ci
+    fi
+elif [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]]; then
+    echo "Running 'update_repositories.sh'"
+    "${BUILDSCRIPTS_DIR}/update_repositories.sh"
 fi
 
-if [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]] || [[ "${IS_CI}" != "false" ]]; then
-    echo "Android source checkout not found, automatically running 'update_repositories.sh'"
-    if [[ "${IS_CI}" != "false" ]]; then
-        "${BUILDSCRIPTS_DIR}/update_repositories.sh" --ci
-    else
-        "${BUILDSCRIPTS_DIR}/update_repositories.sh"
-    fi
-fi
+echo "Sources have been checked out."
 
 # Android loves to strip, if you aren't a fan of stripping,
 # uncomment this line to make it stop.
@@ -38,13 +92,24 @@ pushd "${IMAGE_DIR}/output" >/dev/null
     # Copy in vendored projects
     "${BUILDSCRIPTS_DIR}/copy_vendored_projects.sh"
 
+    set +u
+
     # Apply all our patches
     source build/envsetup.sh
+
     ${PATCH_COMMAND}
 
+    if [[ "$IS_CI" == "true" ]]; then
+        echo "Restoring build cache timestamps."
+        restore_unchanged_file_times
+        echo "Restored build cache timestamps."
+    fi
+
     # Set target
-    lunch "${1:-${DEFAULT_LUNCH_TARGET}}"
+    lunch "${LUNCH_TARGET:-${DEFAULT_LUNCH_TARGET}}"
     get_build_var BUILD_FINGERPRINT
+
+    set -euo pipefail
 
     num_procs=$(nproc)
     if [[ "$IS_CI" == "true" ]]; then
