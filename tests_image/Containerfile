@@ -1,0 +1,8 @@
+# The container the test jobs on GitLab CI run in: the SteamOS image they test on, with the test
+# dependencies installed. Built by the tests-image job in .gitlab-ci.yml, with .ci_scripts as the
+# build context.
+FROM registry.gitlab.steamos.cloud/deckard/deckardos/holo/steamos-arm64-vr-sysimg-main:latest
+
+COPY install-tests-dependencies.sh /tmp/install-tests-dependencies.sh
+RUN /tmp/install-tests-dependencies.sh && \
+    rm -rf /tmp/install-tests-dependencies.sh /var/cache/pacman/pkg/*

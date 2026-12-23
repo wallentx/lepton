@@ -1,10 +1,10 @@
 spec:
   inputs:
     ROOTFS_VERSION:
-      description: "Branch/tag to download rootfs build artifacts from. Empty = run build-rootfs-job, 'latest' = resolve to most recent successful build."
+      description: "Branch/tag to download rootfs build artifacts from. Empty = run build-rootfs-job, 'skip-incremental' = run build-rootfs-job but skip incremental build, 'latest' = resolve to most recent successful build."
       default: "latest"
     ROOTFS14_VERSION:
-      description: "Branch/tag to download android 14 rootfs build artifacts from. Empty = run build-rootfs-14-job, 'latest' = resolve to most recent successful build."
+      description: "Branch/tag to download android 14 rootfs build artifacts from. Empty = run build-rootfs-14-job, 'skip-incremental' = run build-rootfs-job but skip incremental build, 'latest' = resolve to most recent successful build."
       default: "latest"
 
 ---
@@ -26,70 +26,218 @@ build-compat-tool-job:
     - ./.ci_scripts/install-build-compat_tool-dependencies.sh
     - ./.ci_scripts/build-compat_tool.sh
   variables:
+    GIT_SUBMODULE_STRATEGY: none
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
   artifacts:
     paths:
       - compat_tool.tar.zst
 
+# Container images the CI jobs run in, built with kaniko (no privileged runner needed) into this
+# project's container registry. An image is only built when its inputs changed: on main, in the
+# push (tagged main); anywhere else, compared to main (tagged <branch>-<pipeline id>, and deleted
+# again by its cleanup job once the jobs that use it succeeded; after a failure it stays, so
+# retrying them works). The jobs that use an image run in its main tag, unless the pipeline built
+# one: they get its tag in the dotenv variable named by TAG_VARIABLE.
+.ci-image-job:
+  stage: build
+  image:
+    # -debug has the shell CI needs
+    name: ${CI_REGISTRY}/mirrors/kaniko:debug
+    entrypoint: [""]
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+    KANIKO_ARGS: ""
+  script:
+    - |
+      if [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH}" ]; then
+        IMAGE_TAG=main
+      else
+        IMAGE_TAG="${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
+      fi
+      mkdir -p /kaniko/.docker
+      printf '{"auths":{"%s":{"username":"%s","password":"%s"}}}\n' \
+        "${CI_REGISTRY}" "${CI_REGISTRY_USER}" "${CI_REGISTRY_PASSWORD}" > /kaniko/.docker/config.json
+      /kaniko/executor \
+        --context "${CI_PROJECT_DIR}/${IMAGE_CONTEXT}" \
+        --dockerfile "${CI_PROJECT_DIR}/${IMAGE_CONTAINERFILE}" \
+        ${KANIKO_ARGS} \
+        --destination "${CI_REGISTRY_IMAGE}/${IMAGE_REPOSITORY}:${IMAGE_TAG}"
+      echo "${TAG_VARIABLE}=${IMAGE_TAG}" > ci-image.env
+  artifacts:
+    reports:
+      dotenv: ci-image.env
+
+# The container the build-rootfs job runs in (builder_image/Containerfile, the same as
+# buildscripts/do_build.sh builds locally). To rebuild it anyway, e.g. for Ubuntu updates, run a
+# pipeline with REBUILD_BUILDER_IMAGE=true.
+.builder-image-job:
+  extends: .ci-image-job
+  rules:
+    - if: $REBUILD_BUILDER_IMAGE == "true"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: &builder-image-inputs
+        - builder_image/Containerfile
+        - .dockerignore
+        - .ci_scripts/install-build-rootfs-*-dependencies.sh
+        - buildscripts/valve_bashrc.preamble
+    - changes:
+        paths: *builder-image-inputs
+        compare_to: refs/heads/main
+  variables:
+    IMAGE_CONTEXT: ""
+    IMAGE_CONTAINERFILE: builder_image/Containerfile
+    TAG_VARIABLE: BUILDER_TAG
+  before_script:
+    - |
+      KANIKO_ARGS="--build-arg ANDROID_VERSION=$(sed -n 's/^ANDROID_VERSION=//p' "${IMAGE_DIR}/image.conf")"
+
+builder-image-job:
+  extends: .builder-image-job
+  variables:
+    IMAGE_DIR: image-11
+    IMAGE_REPOSITORY: lepton-builder-image-11
+
+builder-image-14-job:
+  extends: .builder-image-job
+  variables:
+    IMAGE_DIR: image-14
+    IMAGE_REPOSITORY: lepton-builder-image-14
+
+# The container the test jobs run in (tests_image/Containerfile): the SteamOS image with the test
+# dependencies installed. It's built on the SteamOS image of that time, so run a pipeline on main
+# with REBUILD_TESTS_IMAGE=true (e.g. a pipeline schedule) to test on newer SteamOS images.
+tests-image-job:
+  extends: .ci-image-job
+  rules:
+    - if: $REBUILD_TESTS_IMAGE == "true"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: &tests-image-inputs
+        - tests_image/Containerfile
+        - .ci_scripts/install-tests-dependencies.sh
+    - changes:
+        paths: *tests-image-inputs
+        compare_to: refs/heads/main
+  variables:
+    IMAGE_REPOSITORY: lepton-tests
+    IMAGE_CONTEXT: .ci_scripts
+    IMAGE_CONTAINERFILE: tests_image/Containerfile
+    TAG_VARIABLE: TESTS_IMAGE_TAG
+  tags:
+    - aarch64-linux-docker-privileged
+
 .build-rootfs-job:
   stage: build
-  image: ubuntu:22.04
+  # The builder image of main, or the one this pipeline built (BUILDER_TAG from the dotenv report
+  # of the builder-image job, which takes precedence over the default below)
+  image: $CI_REGISTRY_IMAGE/lepton-builder-$IMAGE_DIR:$BUILDER_TAG
 
   variables:
-    CACHE_POLICY: "pull"
-    CACHE_COMPRESSION_FORMAT: "tarzstd"
-    CACHE_COMPRESSION_LEVEL: "fastest"
+    BUILDER_TAG: "latest"
+    SOURCE_CACHE_POLICY: "pull"
+    OUT_CACHE_POLICY: "pull"
+    # zipzstd is the only zstd format that is compressed and extracted in parallel. Its fastest level
+    # is "fast": with "fastest" the runner uses the slower default zstd level.
+    CACHE_COMPRESSION_FORMAT: "zipzstd"
+    CACHE_COMPRESSION_LEVEL: "fast"
     CACHE_CHUNK_SIZE: "33554432"
     CACHE_CONCURRENCY: "16"
     CACHE_TRANSFER_BUFFER_SIZE: "16777216"
     FF_USE_PARALLEL_CACHE_TRANSFER: "true"
     TRANSFER_METER_FREQUENCY: "2s"
+    # The images (squashfs) and symbols.tar.zst are compressed already: zip the artifacts
+    # without compressing them again, and in parallel.
+    FF_USE_FASTZIP: "true"
+    ARTIFACT_COMPRESSION_LEVEL: "fastest"
 
   rules:
     - if: '$CI_COMMIT_TAG'
       variables:
-        CACHE_POLICY: "pull-push"
+        SOURCE_CACHE_POLICY: "pull-push"
+        OUT_CACHE_POLICY: "push"
     - when: on_success
 
+  # The two caches *always* need to be from the same build.
+  # Otherwise we will break reproducible builds.
   cache:
-    key: "android-source-${IMAGE_DIR}"
-    paths:
-      - "${IMAGE_DIR}/output/.repo"
-    policy: $CACHE_POLICY
+    - key: "android-source-${IMAGE_DIR}"
+      paths:
+        - "${IMAGE_DIR}/output/.repo"
+      policy: $SOURCE_CACHE_POLICY
+    - key: "android-out-${IMAGE_DIR}"
+      paths:
+        - "${IMAGE_DIR}/output/out"
+      policy: $OUT_CACHE_POLICY
 
   script:
     - |
-      apt-get -qq update && apt-get install -y git python3 curl unzip tmux
-
       if [[ -n "${CI_COMMIT_TAG:-}" ]] || [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ "${CI_COMMIT_BRANCH:-}" == "main" ]]; then
         # Ensure tags are available for comparison in CI environments with shallow clones
         git fetch --tags --force --prune origin >/dev/null 2>&1 || true
 
-        # Find the previous version tag without needing the first parent object
+        # Find the previous version tag
         if [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ "${CI_COMMIT_BRANCH:-}" == "main" ]]; then
           PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
         else
           PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '/^'"$CI_COMMIT_TAG"'$/{n;p;q}' || true)
         fi
 
-        echo "build-rootfs: CI_COMMIT_TAG=${CI_COMMIT_TAG:-}, CI_COMMIT_SHA=${CI_COMMIT_SHA}, CI_COMMIT_BRANCH=${CI_COMMIT_BRANCH:-}, PREVIOUS_TAG=$PREVIOUS_TAG, initial ${ROOTFS_VERSION_VAR}=${!ROOTFS_VERSION_VAR:-}"
+        # Read the indirectly referenced variable
+        ROOTFS_VERSION_VALUE="${!ROOTFS_VERSION_VAR-}"
 
-        if [ -z "$PREVIOUS_TAG" ]; then
+        echo "build-rootfs: CI_COMMIT_TAG=${CI_COMMIT_TAG:-}, CI_COMMIT_SHA=${CI_COMMIT_SHA}, CI_COMMIT_BRANCH=${CI_COMMIT_BRANCH:-}, PREVIOUS_TAG=$PREVIOUS_TAG, initial ${ROOTFS_VERSION_VAR}=${ROOTFS_VERSION_VALUE}"
+
+        SKIP_INCREMENTAL_BUILD=false
+        if [[ -n "${CI_COMMIT_TAG:-}" ]] || [[ "$ROOTFS_VERSION_VALUE" == "skip-incremental" ]]; then
+            SKIP_INCREMENTAL_BUILD=true
+            printf -v "$ROOTFS_VERSION_VAR" '%s' ''
+        fi
+
+        if [[ -z "$PREVIOUS_TAG" ]]; then
           echo "build-rootfs: no previous tag found, forcing rebuild"
-          eval "${ROOTFS_VERSION_VAR}=''"
-        elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" image-common "$BUILD_SCRIPT" "$DEPENDENCIES_SCRIPT"; then
+          printf -v "$ROOTFS_VERSION_VAR" '%s' ''
+
+        # Everything the rootfs build uses (the 14 dependencies script runs the 11 one)
+        elif ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR" image-common \
+            ".ci_scripts/$BUILD_SCRIPT" ".ci_scripts/$DEPENDENCIES_SCRIPT" .ci_scripts/install-build-rootfs-11-dependencies.sh \
+            buildscripts/common.sh buildscripts/build_image.sh buildscripts/update_repositories.sh buildscripts/copy_vendored_projects.sh \
+            builder_image; then
           echo "build-rootfs: rootfs changed vs $PREVIOUS_TAG, forcing rebuild"
-          eval "${ROOTFS_VERSION_VAR}=''"
+          printf -v "$ROOTFS_VERSION_VAR" '%s' ''
+
         else
           echo "build-rootfs: no rootfs changes vs $PREVIOUS_TAG, keeping ${ROOTFS_VERSION_VAR}=${!ROOTFS_VERSION_VAR}"
         fi
       fi
 
+      UPDATE_ARGS=("--no-update")
+      # If no manifest changes
+      if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/image.conf"; then
+        echo "Cannot skip update due to image configuration changes (which may alter the repo url or branch/tag checked out)!"
+        UPDATE_ARGS=()
+      fi
+      if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_valve"; then
+        echo "Cannot skip update due to valve manifest changes!"
+        UPDATE_ARGS=()
+      fi
+      if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid"; then
+        echo "Cannot skip update due to waydroid manifest changes!"
+        UPDATE_ARGS=()
+      fi
+      if [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]]; then
+        echo "Cannot skip update because the cache doesn't exist!"
+        UPDATE_ARGS=()
+      fi
+
       if [[ -z "${!ROOTFS_VERSION_VAR}" ]]; then
         sed -i "s|https://gitlab.steamos.cloud/|https://${BUILD_TOKEN_USER}:${BUILD_TOKEN_PASSWORD}@gitlab.steamos.cloud/|g" "$MANIFEST"
 
-        ./.ci_scripts/"$DEPENDENCIES_SCRIPT"
-        ./.ci_scripts/"$BUILD_SCRIPT"
+        if [[ "${SKIP_INCREMENTAL_BUILD}" != "true" ]] && ./.ci_scripts/"$BUILD_SCRIPT" "${UPDATE_ARGS[@]}"; then
+            echo "Incremental build succeeded!"
+        else
+            echo "Incremental build failed or skipped (skipped = ${SKIP_INCREMENTAL_BUILD}), clearing cache and attempting full build!"
+            rm -rf "${IMAGE_DIR}/output/out"
+            ./.ci_scripts/"$BUILD_SCRIPT" "${UPDATE_ARGS[@]}"
+        fi
       else
         ROOTFS_JOB_ID=$(python3 ./.ci_scripts/resolve-rootfs-version.py "$JOB_NAME" "${!ROOTFS_VERSION_VAR}")
         DOWNLOAD_URL="${CI_API_V4_URL}/projects/deckard%2Flepton/jobs/${ROOTFS_JOB_ID}/artifacts"
@@ -105,7 +253,12 @@ build-compat-tool-job:
       test -f "$IMAGE_DIR"/vendor.img || exit 1
       test -f "$IMAGE_DIR"/NOTICE.txt || exit 1
       test -f "$IMAGE_DIR"/version.txt || exit 1
-      test -f "${SYMBOLS}" || exit 1 || exit 1
+      test -f "$IMAGE_DIR/${SYMBOLS}" || exit 1 || exit 1
+
+      # Don't cache what the installclean of the next build deletes anyway
+      rm -rf "${IMAGE_DIR}"/output/out/target/product/*/{system,system_ext,product,vendor,root,recovery,apex,data,testcases}
+      rm -rf "${IMAGE_DIR}"/output/out/target/product/*/obj/{PACKAGING,NOTICE_FILES}
+      rm -rf "${IMAGE_DIR}"/output/out/target/product/*/{*.img,*.zip}
   artifacts:
     paths:
       - "$IMAGE_DIR/system.img"
@@ -113,7 +266,9 @@ build-compat-tool-job:
       - "$IMAGE_DIR/NOTICE.txt"
       - "$IMAGE_DIR/version.txt"
       - "$IMAGE_DIR/output/out/verbose.log.gz"
-      - "$SYMBOLS"
+      # Where the build spent its time (open in chrome://tracing or ui.perfetto.dev)
+      - "$IMAGE_DIR/output/out/build.trace.gz"
+      - "$IMAGE_DIR/$SYMBOLS"
     when: always
   tags:
     - x86_64-linux-kvm-docker-largedisk
@@ -121,6 +276,9 @@ build-compat-tool-job:
 
 build-rootfs-job:
   extends: .build-rootfs-job
+  needs:
+    - job: builder-image-job
+      optional: true
   variables:
     IMAGE_DIR: image-11
     ROOTFS_VERSION_VAR: ROOTFS_VERSION
@@ -132,6 +290,9 @@ build-rootfs-job:
 
 build-rootfs-14-job:
   extends: .build-rootfs-job
+  needs:
+    - job: builder-image-14-job
+      optional: true
   variables:
     IMAGE_DIR: image-14
     ROOTFS_VERSION_VAR: ROOTFS14_VERSION
@@ -154,6 +315,10 @@ build-rootfs-14-job:
     - ./.ci_scripts/${DEPENDENCIES_SCRIPT}
     - ./.ci_scripts/${PREPARE_SCRIPT}
     - test -f rootfs.tar.zst
+  variables:
+    # Parallel extraction of the build-rootfs artifacts; rootfs.tar.zst is compressed already
+    FF_USE_FASTZIP: "true"
+    ARTIFACT_COMPRESSION_LEVEL: "fastest"
   artifacts:
     paths:
       - rootfs.tar.zst
@@ -186,7 +351,7 @@ prepare-rootfs-14-job:
     - mkdir -p /run/user
     - mkdir -p /home
     - mkdir -p /home/steamos
-    - dd if=/dev/zero of=podman.img bs=1M count=2048
+    - fallocate -l 10G podman.img
     - mkfs.ext4 podman.img
     - mount -o loop podman.img /home/steamos
     - mount -o bind /home/steamos /tmp
@@ -259,15 +424,16 @@ build-test-apk-job:
       # Run the repeated start test on a heavier runner
       - RUNNER_TAG: aarch64-linux-docker-heavy-privileged
         SHARD: [15]
-  image: registry.gitlab.steamos.cloud/deckard/deckardos/holo/steamos-arm64-vr-sysimg-main:latest
+  # The tests image of main, or the one this pipeline built (TESTS_IMAGE_TAG from the dotenv report
+  # of the tests-image job, which takes precedence over the default below)
+  image: $CI_REGISTRY_IMAGE/lepton-tests:$TESTS_IMAGE_TAG
   script:
     - modprobe binder_linux
-    - ./.ci_scripts/install-tests-dependencies.sh
     - mount --make-rshared /
     - mkdir -p /run/user
     - mkdir -p /home
     - mkdir -p /home/steamos
-    - dd if=/dev/zero of=podman.img bs=1M count=10240
+    - fallocate -l 10G podman.img
     - mkfs.ext4 podman.img
     - mount -o loop podman.img /home/steamos
     - mount -o bind /home/steamos /tmp
@@ -280,6 +446,7 @@ build-test-apk-job:
     - runuser -u steamos -- bash -c "./.ci_scripts/run-tests.sh $CI_NODE_INDEX"
   variables:
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+    TESTS_IMAGE_TAG: "latest"
   tags:
     - $RUNNER_TAG
   artifacts:
@@ -293,6 +460,8 @@ build-test-apk-job:
 tests-job:
   extends: .tests-job
   needs:
+    - job: tests-image-job
+      optional: true
     - sysbake-job
     - build-compat-tool-job
     - prepare-rootfs-job
@@ -301,6 +470,8 @@ tests-job:
 tests-14-job:
   extends: .tests-job
   needs:
+    - job: tests-image-job
+      optional: true
     - sysbake-14-job
     - build-compat-tool-job
     - prepare-rootfs-14-job

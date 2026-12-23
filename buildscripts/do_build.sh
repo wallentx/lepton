@@ -7,7 +7,7 @@ source "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )/com
 
 if ! podman image exists "${BUILDER_IMAGE}"; then
     podman build -t "${BUILDER_IMAGE}" --build-arg ANDROID_VERSION="${ANDROID_VERSION}" \
-        -v "${REPO_ROOT}":/workdir "${REPO_ROOT}/builder_image"
+        -f "${REPO_ROOT}/builder_image/Containerfile" "${REPO_ROOT}"
 fi
 
 if [[ ! -f "${STATE_DIR}/.bashrc" ]]; then
