@@ -67,23 +67,6 @@ build-compat-tool-job:
     reports:
       dotenv: ci-image.env
 
-.ci-image-cleanup-job:
-  stage: .post
-  image: alpine:3
-  variables:
-    GIT_STRATEGY: none
-  allow_failure: true
-  script:
-    - apk add --no-cache curl jq
-    - |
-      IMAGE_TAG="${CI_COMMIT_REF_SLUG}-${CI_PIPELINE_ID}"
-      REPOSITORY_ID="$(curl -fsS --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/registry/repositories?per_page=100" \
-        | jq -r --arg name "${IMAGE_REPOSITORY}" '.[] | select(.name == $name) | .id')"
-      curl -fsS --request DELETE --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/registry/repositories/${REPOSITORY_ID}/tags/${IMAGE_TAG}"
-      echo "Deleted ${IMAGE_REPOSITORY}:${IMAGE_TAG}"
-
 # The container the build-rootfs job runs in (builder_image/Containerfile, the same as
 # buildscripts/do_build.sh builds locally). To rebuild it anyway, e.g. for Ubuntu updates, run a
 # pipeline with REBUILD_BUILDER_IMAGE=true.
@@ -120,32 +103,6 @@ builder-image-14-job:
     IMAGE_DIR: image-14
     IMAGE_REPOSITORY: lepton-builder-image-14
 
-.builder-image-cleanup-job:
-  extends: .ci-image-cleanup-job
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: never
-    - if: $REBUILD_BUILDER_IMAGE == "true"
-    - changes:
-        paths: *builder-image-inputs
-        compare_to: refs/heads/main
-
-builder-image-cleanup-job:
-  extends: .builder-image-cleanup-job
-  needs:
-    - job: build-rootfs-job
-      artifacts: false
-  variables:
-    IMAGE_REPOSITORY: lepton-builder-image-11
-
-builder-image-cleanup-14-job:
-  extends: .builder-image-cleanup-job
-  needs:
-    - job: build-rootfs-14-job
-      artifacts: false
-  variables:
-    IMAGE_REPOSITORY: lepton-builder-image-14
-
 # The container the test jobs run in (tests_image/Containerfile): the SteamOS image with the test
 # dependencies installed. It's built on the SteamOS image of that time, so run a pipeline on main
 # with REBUILD_TESTS_IMAGE=true (e.g. a pipeline schedule) to test on newer SteamOS images.
@@ -167,23 +124,6 @@ tests-image-job:
     TAG_VARIABLE: TESTS_IMAGE_TAG
   tags:
     - aarch64-linux-docker-privileged
-
-tests-image-cleanup-job:
-  extends: .ci-image-cleanup-job
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: never
-    - if: $REBUILD_TESTS_IMAGE == "true"
-    - changes:
-        paths: *tests-image-inputs
-        compare_to: refs/heads/main
-  needs:
-    - job: tests-job
-      artifacts: false
-    - job: tests-14-job
-      artifacts: false
-  variables:
-    IMAGE_REPOSITORY: lepton-tests
 
 .build-rootfs-job:
   stage: build
