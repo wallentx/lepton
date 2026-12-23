@@ -6,6 +6,9 @@ spec:
     ROOTFS14_VERSION:
       description: "Branch/tag to download android 14 rootfs build artifacts from. Empty = run build-rootfs-14-job, 'skip-incremental' = run build-rootfs-job but skip incremental build, 'latest' = resolve to most recent successful build."
       default: "latest"
+    REBUILD_BUILDER_IMAGE:
+      description: "Rebuild the builders for rootfs images and tests if anything other than 'no'."
+      default: "false"
 
 ---
 
@@ -18,6 +21,7 @@ workflow:
       variables:
         ROOTFS_VERSION: $[[ inputs.ROOTFS_VERSION ]]
         ROOTFS14_VERSION: $[[ inputs.ROOTFS14_VERSION ]]
+        REBUILD_BUILDER_IMAGE: $[[ inputs.REBUILD_BUILDER_IMAGE ]]
 
 build-compat-tool-job:
   stage: build
