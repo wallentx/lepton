@@ -209,26 +209,34 @@ tests-image-job:
         fi
       fi
 
-      INC_UPDATE_ARGS=("--no-update")
+      UPDATE_ARGS=("--no-update")
       # If no manifest changes
+      if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/image.conf"; then
+        echo "Cannot skip update due to image configuration changes (which may alter the repo url or branch/tag checked out)!"
+        UPDATE_ARGS=()
+      fi
       if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_valve"; then
         echo "Cannot skip update due to valve manifest changes!"
-        INC_UPDATE_ARGS=()
+        UPDATE_ARGS=()
       fi
       if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid"; then
         echo "Cannot skip update due to waydroid manifest changes!"
-        INC_UPDATE_ARGS=()
+        UPDATE_ARGS=()
+      fi
+      if [[ ! -f "${IMAGE_DIR}/output/.repo/manifest.xml" ]]; then
+        echo "Cannot skip update because the cache doesn't exist!"
+        UPDATE_ARGS=()
       fi
 
       if [[ -z "${!ROOTFS_VERSION_VAR}" ]]; then
         sed -i "s|https://gitlab.steamos.cloud/|https://${BUILD_TOKEN_USER}:${BUILD_TOKEN_PASSWORD}@gitlab.steamos.cloud/|g" "$MANIFEST"
 
-        if [[ "${SKIP_INCREMENTAL_BUILD}" != "true" ]] && ./.ci_scripts/"$BUILD_SCRIPT" "${INC_UPDATE_ARGS[@]}"; then
+        if [[ "${SKIP_INCREMENTAL_BUILD}" != "true" ]] && ./.ci_scripts/"$BUILD_SCRIPT" "${UPDATE_ARGS[@]}"; then
             echo "Incremental build succeeded!"
         else
             echo "Incremental build failed or skipped (skipped = ${SKIP_INCREMENTAL_BUILD}), clearing cache and attempting full build!"
             rm -rf "${IMAGE_DIR}/output/out"
-            ./.ci_scripts/"$BUILD_SCRIPT"
+            ./.ci_scripts/"$BUILD_SCRIPT" "${UPDATE_ARGS[@]}"
         fi
       else
         ROOTFS_JOB_ID=$(python3 ./.ci_scripts/resolve-rootfs-version.py "$JOB_NAME" "${!ROOTFS_VERSION_VAR}")
