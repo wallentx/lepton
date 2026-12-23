@@ -351,7 +351,7 @@ prepare-rootfs-14-job:
     - mkdir -p /run/user
     - mkdir -p /home
     - mkdir -p /home/steamos
-    - dd if=/dev/zero of=podman.img bs=1M count=2048
+    - fallocate -l 10G podman.img
     - mkfs.ext4 podman.img
     - mount -o loop podman.img /home/steamos
     - mount -o bind /home/steamos /tmp
@@ -433,7 +433,7 @@ build-test-apk-job:
     - mkdir -p /run/user
     - mkdir -p /home
     - mkdir -p /home/steamos
-    - dd if=/dev/zero of=podman.img bs=1M count=10240
+    - fallocate -l 10G podman.img
     - mkfs.ext4 podman.img
     - mount -o loop podman.img /home/steamos
     - mount -o bind /home/steamos /tmp
