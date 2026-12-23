@@ -49,6 +49,10 @@ mkdir -p liblepton/images/rootfs_overlay/vendor/bin
 install -m755 ${PROJECT_DIR}/compat_tool/liblepton/binderctl/bin/binderctl images/rootfs_overlay/vendor/bin/binderctl
 echo "${LEPTON_VERSION}" > version.txt
 
+# The runner may reuse the checkout of a job that ran with umask 0000. Git does not notice, it only
+# tracks the executable bit.
+chmod -R u=rwX,go=rX .
+
 # Steam does not restore file permissions, lepton restores them at startup.
 "${CI_DIR}"/save-permissions.sh . compat_tool.acl
 
