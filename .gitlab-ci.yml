@@ -7,8 +7,11 @@ spec:
       description: "Branch/tag to download android 14 rootfs build artifacts from. Empty = run build-rootfs-14-job, 'skip-incremental' = run build-rootfs-job but skip incremental build, 'latest' = resolve to most recent successful build."
       default: "latest"
     REBUILD_BUILDER_IMAGE:
-      description: "Rebuild the builders for rootfs images and tests if anything other than 'no'."
+      description: "Rebuild the builders for rootfs images if anything other than 'false'."
       default: "false"
+    REBUILD_TESTS_IMAGE:
+      description: "Rebuild the images for the tests if anything other than 'false'."
+      default: "true"
 
 ---
 
@@ -22,6 +25,7 @@ workflow:
         ROOTFS_VERSION: $[[ inputs.ROOTFS_VERSION ]]
         ROOTFS14_VERSION: $[[ inputs.ROOTFS14_VERSION ]]
         REBUILD_BUILDER_IMAGE: $[[ inputs.REBUILD_BUILDER_IMAGE ]]
+        REBUILD_TESTS_IMAGE: $[[ inputs.REBUILD_TESTS_IMAGE ]]
 
 build-compat-tool-job:
   stage: build
@@ -77,7 +81,7 @@ build-compat-tool-job:
 .builder-image-job:
   extends: .ci-image-job
   rules:
-    - if: $REBUILD_BUILDER_IMAGE == "true"
+    - if: $REBUILD_BUILDER_IMAGE != "false"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: &builder-image-inputs
         - builder_image/Containerfile
@@ -113,7 +117,7 @@ builder-image-14-job:
 tests-image-job:
   extends: .ci-image-job
   rules:
-    - if: $REBUILD_TESTS_IMAGE == "true"
+    - if: $REBUILD_TESTS_IMAGE != "false"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: &tests-image-inputs
         - tests_image/Containerfile
