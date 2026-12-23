@@ -1,45 +1,161 @@
 #!/bin/bash
+# Bash completions for lepton.
+#
+# Commands that act on a running container complete the names of running
+# contexts and of the Steam games they belong to. `start` and `cleanup` also
+# game names of running contexts and contexts.
 
-LEPTON_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
-function list_live_contexts()
+_LEPTON_COMPLETIONS_SOURCE="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+LEPTON_DIR=$( cd -- "$( dirname -- "${_LEPTON_COMPLETIONS_SOURCE}" )" &> /dev/null && pwd )
+
+# Print the liblepton directory. `install_completions` copies this file out of
+# the compat tool, in which case it is found through the `lepton` alias/command.
+function _lepton_find_dir()
 {
-    (source "${LEPTON_DIR}/liblepton.sh"; list_live_contexts)
+    local CANDIDATE
+    for CANDIDATE in "${LEPTON_DIR}" \
+                     "$(dirname -- "${BASH_ALIASES[lepton]:-/nonexistent/x}")/liblepton" \
+                     "$(dirname -- "$(readlink -f -- "$(type -P lepton 2>/dev/null)" 2>/dev/null)")/liblepton"; do
+        if [[ -f "${CANDIDATE}/liblepton.sh" ]]; then
+            printf '%s\n' "${CANDIDATE}"
+            return 0
+        fi
+    done
+    return 1
 }
-function list_contexts()
+
+# Run "$@" in a subshell with liblepton loaded, errors silenced
+function _lepton_lib()
 {
-    (source "${LEPTON_DIR}/liblepton.sh"; list_contexts)
+    local DIR
+    DIR="$(_lepton_find_dir)" || return 1
+    (
+        LIBLEPTON_STRICT=false
+        source "${DIR}/liblepton.sh" >/dev/null 2>&1 || exit 1
+        "$@"
+    ) 2>/dev/null
 }
-function list_android_games()
+
+# Kept for anyone using these from their shell
+function list_live_contexts() { _lepton_lib list_live_contexts; }
+function list_contexts() { _lepton_lib list_contexts; }
+function list_android_games() { _lepton_lib list_android_games; }
+function list_live_android_games() { _lepton_lib list_live_android_games "${1:-}"; }
+function find_steam_app_dir() { _lepton_lib find_steam_app_dir "$1"; }
+
+# --- Queries, run inside _lepton_lib ---
+
+# Names of the installed Steam games that contain an .apk
+function _lepton_q_games()
 {
-    (source "${LEPTON_DIR}/liblepton.sh"; list_android_games)
+    list_android_games | sed 's/^"//; s/"$//'
 }
-function list_live_android_games()
+
+# Running contexts, then the names of the games running in them
+function _lepton_q_live_targets()
 {
-    (source "${LEPTON_DIR}/liblepton.sh"; list_live_android_games "$1")
+    local LIVE GAME APPID
+    LIVE="$(list_live_contexts)"
+    [[ -n "${LIVE}" ]] || return 0
+    println "${LIVE}"
+    # One pass over the manifests instead of a podman call per game
+    while IFS= read -r GAME; do
+        APPID="$(grep "\"appid\"" "${GAME}" | cut -d'"' -f4)"
+        if grep -Fxq "steamlaunch-${APPID}" <<<"${LIVE}"; then
+            grep "\"name\"" "${GAME}" | cut -d'"' -f4
+        fi
+    done < <(list_appmanifests)
 }
-function find_steam_app_dir()
+
+# Targets for `start`: running contexts and games
+function _lepton_q_start_targets()
 {
-    (source "${LEPTON_DIR}/liblepton.sh"; find_steam_app_dir "$1")
+    list_live_contexts
+    _lepton_q_games
+}
+
+# Targets for `cleanup`: all contexts, running or stopped, and games
+function _lepton_q_cleanup_targets()
+{
+    list_contexts
+    _lepton_q_games
+}
+
+# --- Helpers ---
+
+# Undo shell quoting of a (possibly partial) word
+function _lepton_dequote()
+{
+    local IN="$1" OUT="" I C
+    case "${IN}" in
+        \"*) IN="${IN#\"}"; IN="${IN%\"}"; printf '%s' "${IN//\\\"/\"}"; return ;;
+        \'*) IN="${IN#\'}"; printf '%s' "${IN%\'}"; return ;;
+    esac
+    for (( I = 0; I < ${#IN}; I++ )); do
+        C="${IN:I:1}"
+        if [[ "${C}" == "\\" ]]; then
+            (( I++ ))
+            C="${IN:I:1}"
+        fi
+        OUT+="${C}"
+    done
+    printf '%s' "${OUT}"
+}
+
+# Add each line of stdin starting with $1 to COMPREPLY, once
+function _lepton_add_matching()
+{
+    local PREFIX="$1" LINE EXISTING
+    while IFS= read -r LINE; do
+        [[ -n "${LINE}" && "${LINE}" == "${PREFIX}"* ]] || continue
+        for EXISTING in "${COMPREPLY[@]}"; do
+            [[ "${EXISTING}" == "${LINE}" ]] && continue 2
+        done
+        COMPREPLY+=( "${LINE}" )
+    done
+}
+
+# Complete directories and .apk files
+function _lepton_add_apks_and_dirs()
+{
+    local PATH_ENTRY
+    while IFS= read -r PATH_ENTRY; do
+        if [[ -d "${PATH_ENTRY}" || "${PATH_ENTRY}" == *.[aA][pP][kK] ]]; then
+            COMPREPLY+=( "${PATH_ENTRY}" )
+        fi
+    done < <(compgen -f -- "$1")
+}
+
+function _lepton_add_dirs()
+{
+    local PATH_ENTRY
+    while IFS= read -r PATH_ENTRY; do
+        COMPREPLY+=( "${PATH_ENTRY}" )
+    done < <(compgen -d -- "$1")
+}
+
+function _lepton_is_apk_or_dir()
+{
+    [[ -d "$1" || "$1" == *.[aA][pP][kK] ]]
 }
 
 _lepton_completions()
 {
-    local cur="${COMP_WORDS[COMP_CWORD]}"
-
     local LEPTON_COMMANDS=(
         start
+        stop
+        kill
+        kill_all
         shell
         attach
         run
         exec
-        stop
-        kill
-        kill_all
         cleanup
         cleanup_all
         logcat
         logsetup
         install_app
+        install_completions
         perfetto
         ps
         list_containers
@@ -64,121 +180,126 @@ _lepton_completions()
         version
     )
 
-    COMP_WORDBREAKS=${COMP_WORDBREAKS//=}
-
-    compopt +o default
-
-    # If we're doing an `install_app`, do local file completions
-    if (( "${#COMP_WORDS[@]}" == 4 )) && [[ "${COMP_WORDS[1]}" == "install_app" ]]; then
-        compopt -o default
-        COMPREPLY=()
-        return
-    fi
-    # Determine the apk if there are multiple
-    if (( "${#COMP_WORDS[@]}" == 4 )) && [[ "${COMP_WORDS[1]}" == "start" ]]; then
-        GAME=$(echo "$3" | sed "s|\\\\||g")
-        # Strip the quotes list_android_games puts around names
-        GAME="${GAME#\"}"
-        GAME="${GAME%\"}"
-        if [[ "${GAME}" != *".apk" ]]; then
-            local GAME_DIR
-            if GAME_DIR="$(find_steam_app_dir "${GAME}" 2>/dev/null)"; then
-                while IFS= read -r app; do
-                    COMPREPLY+=( "$(basename "$app")" )
-                done < <(
-                    compgen -f -- "${GAME_DIR}/" | grep '\.apk$'
-                )
-            fi
-        fi
-        return
-    fi
-    # Anything else this long gets no further completion
-    if (( "${#COMP_WORDS[@]}" > 3 )) && [[ "${COMP_WORDS[1]}" != "perfetto" ]]; then
-        COMPREPLY=()
-        return
-    elif (( "${COMP_CWORD}" >= 3 )) && [[ "${COMP_WORDS[1]}" == "perfetto" ]]; then
-
-        if [[ $cur == --config=* ]]; then
-            local value="${cur#--config=}"
-
-            local choices=(gpu_only system)
-
-            COMPREPLY=()
-
-            while IFS= read -r match; do
-                COMPREPLY+=( "--config=$match" )
-            done < <(
-                compgen -W "${choices[*]}" -- "$value"
-            )
-
-            return
-        fi
-
-        # only offer --config= once
-        local has_config=0
-        local word
-
-        for word in "${COMP_WORDS[@]}"; do
-            if [[ "$word" == --config=* ]]; then
-                has_config=1
-                break
-            fi
-        done
-
-        if (( ! has_config )); then
-            COMPREPLY=( $(compgen -W "--config=" -- "$cur") )
-            compopt -o nospace 2>/dev/null
+    # Re-join words that readline split at '=', so that `--config=x` is one
+    # word whether or not '=' is in COMP_WORDBREAKS.
+    local -a WORDS=()
+    local CWORD=0 I W PREV_RAW=""
+    for (( I = 0; I < ${#COMP_WORDS[@]}; I++ )); do
+        W="${COMP_WORDS[I]}"
+        if (( I > 1 )) && [[ "${W}" == "=" || "${PREV_RAW}" == "=" ]]; then
+            WORDS[-1]+="${W}"
         else
-            COMPREPLY=()
+            WORDS+=( "${W}" )
         fi
+        PREV_RAW="${W}"
+        if (( I == COMP_CWORD )); then
+            CWORD=$(( ${#WORDS[@]} - 1 ))
+        fi
+    done
 
+    local RAW_CUR="${WORDS[CWORD]:-}"
+    local CUR
+    CUR="$(_lepton_dequote "${RAW_CUR}")"
+    local CMD="${WORDS[1]:-}"
+
+    COMPREPLY=()
+    compopt +o default 2>/dev/null
+
+    if (( CWORD == 1 )); then
+        _lepton_add_matching "${CUR}" < <(printf '%s\n' "${LEPTON_COMMANDS[@]}")
         return
     fi
-    case "${COMP_WORDS[1]}" in
-        start|cleanup)
-            local IFS=$'\n'
-            COMPREPLY+=( $(compgen -W "$(list_android_games)" -- "$cur") )
 
-            while IFS= read -r path; do
-                if [[ -d "$path" || "$path" == *.apk ]]; then
-                    COMPREPLY+=( "$path" )
+    # Matches are quoted like file names, so game names with spaces work
+    compopt -o filenames 2>/dev/null
+
+    case "${CMD}" in
+        start)
+            if (( CWORD == 2 )); then
+                _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_start_targets)
+                _lepton_add_apks_and_dirs "${CUR}"
+            elif (( CWORD == 3 )); then
+                # The .apk to launch if the game has more than one
+                local GAME GAME_DIR APK
+                GAME="$(_lepton_dequote "${WORDS[2]}")"
+                if ! _lepton_is_apk_or_dir "${GAME}" && GAME_DIR="$(_lepton_lib find_steam_app_dir "${GAME}")"; then
+                    _lepton_add_matching "${CUR}" < <(
+                        for APK in "${GAME_DIR}"/*.apk; do
+                            [[ -e "${APK}" ]] && basename -- "${APK}"
+                        done
+                    )
                 fi
-            done < <(compgen -f -- "$cur")
-
-            compopt -o filenames 2>/dev/null
-            ;;
-    esac
-    case "${COMP_WORDS[1]}" in
-        apk_info|wait_for_prop|shell|attach|run|exec|kill|stop|logcat|logsetup|install_app|perfetto|extract|gdb_attach|lldb_attach|lldb_server|kill_gdb_server|kill_lldb_server)
-            local IFS=$'\n'
-            if [[ "${COMP_WORDS[1]}" != "apk_info" ]]; then
-                COMPREPLY+=( $(compgen -W "$(list_live_android_games "$cur")" -- "$cur") )
             fi
-
-            while IFS= read -r path; do
-                if [[ -d "$path" || "$path" == *.apk ]]; then
-                    COMPREPLY+=( "$path" )
-                fi
-            done < <(compgen -f -- "$cur")
-
-            compopt -o filenames 2>/dev/null
-            ;;
-    esac
-    case "${COMP_WORDS[1]}" in
-        wait_for_prop|shell|attach|run|exec|kill|stop|logcat|logsetup|install_app|perfetto|extract|gdb_attach|lldb_attach|lldb_server|kill_gdb_server|kill_lldb_server)
-            COMPREPLY+=( $(compgen -W "$(list_live_contexts)" -- "$cur") )
             ;;
         cleanup)
-            COMPREPLY+=( $(compgen -W "$(list_contexts)" -- "$cur") )
+            if (( CWORD == 2 )); then
+                _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_cleanup_targets)
+                _lepton_add_apks_and_dirs "${CUR}"
+            fi
             ;;
-        start)
+        apk_info)
+            if (( CWORD == 2 )); then
+                _lepton_add_apks_and_dirs "${CUR}"
+            fi
             ;;
-        *)
-            COMPREPLY+=( $(compgen -W "${LEPTON_COMMANDS[*]}" -- "$cur") )
+        install_app)
+            if (( CWORD == 2 )); then
+                _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_live_targets)
+            elif (( CWORD == 3 )); then
+                _lepton_add_apks_and_dirs "${CUR}"
+            elif [[ "--wait-for-debugger" == "${CUR}"* ]]; then
+                COMPREPLY=( "--wait-for-debugger" )
+            fi
+            ;;
+        extract)
+            if (( CWORD == 2 )); then
+                _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_live_targets)
+            elif (( CWORD == 4 )); then
+                # Destination directory
+                _lepton_add_dirs "${CUR}"
+            fi
+            ;;
+        perfetto)
+            # lepton perfetto [--config=<name|file>] <context>
+            local CONTEXT_POS=2
+            if [[ "${WORDS[2]:-}" == --config=* ]] && (( CWORD > 2 )); then
+                CONTEXT_POS=3
+            fi
+            if (( CWORD == 2 )) && [[ "${RAW_CUR}" == --config=* ]]; then
+                compopt +o filenames 2>/dev/null
+                local VALUE="${RAW_CUR#--config=}" REPLY_PREFIX="--config="
+                # readline only replaces the part after '=' if it splits there
+                if [[ "${COMP_WORDBREAKS}" == *=* ]]; then
+                    REPLY_PREFIX=""
+                fi
+                local CFG
+                while IFS= read -r CFG; do
+                    CFG="$(basename -- "${CFG}" .cfg)"
+                    [[ "${CFG}" == "${VALUE}"* ]] && COMPREPLY+=( "${REPLY_PREFIX}${CFG}" )
+                done < <(compgen -G "$(_lepton_find_dir)/perfetto/*.cfg")
+            elif (( CWORD == CONTEXT_POS )); then
+                _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_live_targets)
+                if (( CWORD == 2 )) && [[ "--config=" == "${CUR}"* ]]; then
+                    COMPREPLY+=( "--config=" )
+                    # Only offered on its own when nothing else matches
+                    if (( ${#COMPREPLY[@]} == 1 )); then
+                        compopt +o filenames -o nospace 2>/dev/null
+                    fi
+                fi
+            fi
+            ;;
+        shell|attach|run|exec|stop|kill|logcat|logsetup|wait_for_prop|\
+        gdb_server|lldb_server|gdb_attach|lldb_attach|kill_gdb_server|kill_lldb_server)
+            if (( CWORD == 2 )); then
+                _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_live_targets)
+            fi
             ;;
     esac
 }
 complete -F _lepton_completions lepton
 
-alias lepton="$(dirname "${LEPTON_DIR}")/lepton"
-alias cdf="cd $(dirname "${LEPTON_DIR}")"
+# Only when sourced from the compat tool itself, not from an installed copy
+if [[ -f "${LEPTON_DIR}/liblepton.sh" ]]; then
+    alias lepton="$(dirname "${LEPTON_DIR}")/lepton"
+    alias cdf="cd \"$(dirname "${LEPTON_DIR}")\""
+fi

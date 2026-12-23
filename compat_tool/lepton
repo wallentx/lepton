@@ -450,9 +450,13 @@ case "${COMMAND}" in
         if [[ ! -f "${3:-/this/path/does/not/exist}" ]]; then
             die "Usage: $0 install_app <dev context> <path to apk> [--wait-for-debugger]"
         fi
-        APP_ID="$(extract_app_id "${3}")"
-        APP_ACTIVITY="$(extract_app_activity "${3}" || true)"
-        install_app "${3}"
+        APK_TO_INSTALL="$(realpath "${3}")"
+        # Resolves game names to their context. Not given the .apk: that would
+        # make it the app of the context.
+        determine_app ""
+        APP_ID="$(extract_app_id "${APK_TO_INSTALL}")"
+        APP_ACTIVITY="$(extract_app_activity "${APK_TO_INSTALL}" || true)"
+        install_app "${APK_TO_INSTALL}"
         if [[ " $* " == *" --wait-for-debugger "* ]] || debugger_wait_enabled; then
             println "Setting ${APP_ID} to wait for debugger..."
             podman_attach sh -c "$(debugger_wait_commands)"
@@ -466,27 +470,33 @@ case "${COMMAND}" in
         fi
         ;;
     gdb_server)
+        determine_app ""
         PID="${3:-$(guess_app_pid)}"
         start_gdb_server "${PID}"
         ;;
     lldb_server)
+        determine_app ""
         PID="${3:-$(guess_app_pid)}"
         start_lldb_server "${PID}"
         ;;
     gdb_attach)
+        determine_app ""
         PID="${3:-$(guess_app_pid)}"
         start_gdb_server "${PID}"
         gdb_attach_to_server
         ;;
     lldb_attach)
+        determine_app ""
         PID="${3:-$(guess_app_pid)}"
         start_lldb_server "${PID}"
         lldb_attach_to_server
         ;;
     kill_gdb_server)
+        determine_app ""
         kill_gdb_server
         ;;
     kill_lldb_server)
+        determine_app ""
         kill_lldb_server
         ;;
     install_completions)
