@@ -45,12 +45,11 @@ with `LEPTON_ADB_PORT`), as it did before adb over TLS, and publishes it via mDN
 adb connect 10.86.200.233:5555
 ```
 
-As over USB, the device asks to "Allow USB debugging?" for a host whose key it doesn't have yet, and "Always allow"
-stores the key with those of the paired hosts. `adb tcpip <port>` works as on any Android device. The port is only
-forwarded from the device's addresses on those links, as they show up (with pesto(1)), and only published on them
-(`LEPTON_ADB_USB_INTERFACES`, by default `usb*`), so over Wi-Fi and other networks adb is only served over TLS, to
-paired hosts. (After `adb tcpip` to another port, that port is forwarded on
-all networks, like any port that apps listen on.)
+As over a USB cable, no key is needed: hosts on these links connect without pairing and without "Allow USB
+debugging?". `adb tcpip <port>` works as on any Android device. The port is only forwarded from the device's
+addresses on those links, as they show up (with pesto(1)), and only published on them (`LEPTON_ADB_USB_INTERFACES`,
+by default `usb*`), so over Wi-Fi and other networks adb is only served over TLS, to paired hosts. Without pesto(1),
+unencrypted adb is forwarded on all networks and needs the host's key ("Allow USB debugging?").
 
 ### Devmode only
 

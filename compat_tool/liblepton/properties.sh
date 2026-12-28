@@ -231,6 +231,11 @@ function setup_props()
         # development machine (see forward_ports).
         if [[ -n "${LEPTON_ADB_PORT:-}" ]]; then
             props_echo "service.adb.tcp.port=${LEPTON_ADB_PORT}"
+            # No key needed, like over a USB cable. Only if unencrypted adb is only forwarded from
+            # the USB network links, with pesto.
+            if command -v pesto >/dev/null; then
+                props_echo "ro.lepton.adb_unencrypted_no_auth=1"
+            fi
         fi
     else
         props_echo "ro.lepton.adb_tls_port=0"

@@ -1,0 +1,28 @@
+From d3125d3574ac6aefd73df558beefdba7f8f27942 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Mon, 28 Dec 2026 11:59:55 +0000
+Subject: [PATCH] lepton: Need no key for unencrypted adb over the USB network.
+
+---
+ adb/adb.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/adb/adb.cpp b/adb/adb.cpp
+index c3e9731..f1a4648 100644
+--- a/adb/adb.cpp
++++ b/adb/adb.cpp
+@@ -327,7 +327,10 @@ static void handle_new_connection(atransport* t, apacket* p) {
+         // we'll just not verify the client's certificate. This should be the
+         // first packet the client receives to indicate the new protocol.
+         send_tls_request(t);
+-    } else if (!auth_required) {
++    } else if (!auth_required ||
++               android::base::GetBoolProperty("ro.lepton.adb_unencrypted_no_auth", false)) {
++        // lepton: Unencrypted adb needs no key, like over a USB cable: Lepton only forwards it
++        // from the USB network links to development machines (adb over TLS takes the branch above).
+         LOG(INFO) << "authentication not required";
+         handle_online(t);
+         send_connect(t);
+-- 
+2.34.1
+
