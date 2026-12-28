@@ -18,8 +18,8 @@ adb mdns services                                      # find the *._adb-tls-pai
 adb pair android-<id>-lepton-<context> <code>
 ```
 
-`adb pair <ip>:<port> <code>` works too. adb is on port 6555 and pairing on 7555 (or higher, depending on the
-instance; override with `LEPTON_ADB_PORT` and `LEPTON_ADB_PAIRING_PORT`). The device shows up in `adb devices` within
+`adb pair <ip>:<port> <code>` works too. adb over TLS is on port 6555 and pairing on 7555 (or higher, depending on
+the instance; override with `LEPTON_ADB_TLS_PORT` and `LEPTON_ADB_PAIRING_PORT`). The device shows up in `adb devices` within
 a few seconds, and under "Paired devices" in Wireless debugging. The Wireless debugging switch only needs to be on
 for pairing: paired hosts connect while it's off too.
 
@@ -34,9 +34,27 @@ isn't used for 7 days expires, unless "Disable adb authorization timeout" is on 
 Instead of pairing, a host's key (`~/.android/adbkey.pub`) can also be added to that `adb_keys` directly, e.g. for
 automated tests; then `adb connect <ip>:6555` works.
 
+### Unencrypted adb over USB
+
+In devkit mode, SteamOS sets up a network link over the USB cable to the development machine (`usb0` for the first
+USB-C port, on which the device is `10.86.200.233`; `usbN` and `10.86.(200+N).233` for port N). On these links, and
+only there, Lepton also serves unencrypted adb (`_adb._tcp`) on port 5555 (or higher, depending on the instance; override
+with `LEPTON_ADB_PORT`), as it did before adb over TLS, and publishes it via mDNS as `_adb._tcp`:
+
+```
+adb connect 10.86.200.233:5555
+```
+
+As over USB, the device asks to "Allow USB debugging?" for a host whose key it doesn't have yet, and "Always allow"
+stores the key with those of the paired hosts. `adb tcpip <port>` works as on any Android device. The port is only
+forwarded from the device's addresses on those links, as they show up (with pesto(1)), and only published on them
+(`LEPTON_ADB_USB_INTERFACES`, by default `usb*`), so over Wi-Fi and other networks adb is only served over TLS, to
+paired hosts. (After `adb tcpip` to another port, that port is forwarded on
+all networks, like any port that apps listen on.)
+
 ### Devmode only
 
-Lepton serves adb (over TLS only), publishes it via mDNS and allows wireless debugging without Wi-Fi only if
+Lepton serves adb (over TLS, and unencrypted adb over USB), publishes it via mDNS and allows wireless debugging without Wi-Fi only if
 SteamOS devmode is enabled (`/etc/steamos-devkit-enabled` exists). Otherwise adbd doesn't listen on the network.
 
 ## Debugging lepton

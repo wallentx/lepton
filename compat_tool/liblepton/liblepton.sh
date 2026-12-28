@@ -216,6 +216,7 @@ function start_container()
             --label gdb_port=$(gdb_port) \
             --label lldb_port=$(lldb_port) \
             --label adb_port=$(adb_port) \
+            --label adb_tls_port=$(adb_tls_port) \
             --label adb_pairing_port=$(adb_pairing_port) \
             --label STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-}" \
             --label PREFIX="${LEPTON_PREFIX:-}" \
@@ -248,6 +249,14 @@ function start_container()
 
             keep_container_ipv6 "${CONTEXT}"
         ) &
+
+        if command -v pesto >/dev/null; then
+            (
+                uninherit_lepton_lock
+
+                forward_ports "${CONTEXT}"
+            ) &
+        fi
     fi
 
     # This returns once Android has booted (exit status 0), or once the container
@@ -293,7 +302,7 @@ function start_container()
     if ! is_sysbake && steamos_devmode_enabled; then
         local ADB_TLS_INSTANCE="$(adb_tls_instance_name "${CONTEXT}")"
         local SERVICE
-        for SERVICE in "_adb-tls-connect._tcp $(adb_port)" "_adb-tls-pairing._tcp $(adb_pairing_port)"; do
+        for SERVICE in "_adb-tls-connect._tcp $(adb_tls_port)" "_adb-tls-pairing._tcp $(adb_pairing_port)"; do
             local TYPE="${SERVICE% *}"
             local PORT="${SERVICE#* }"
             [[ -n "${PORT}" ]] || continue
@@ -307,6 +316,14 @@ function start_container()
                 fi
             ) &
         done
+
+        # Unencrypted adb (`adb tcpip`), which is only forwarded from the USB network links (see
+        # forward_ports), is only published there.
+        (
+            uninherit_lepton_lock
+
+            exec "${MDNS_PUBLISH_PATH}" --interface "$(adb_usb_interfaces)" "lepton-${CONTEXT}" _adb._tcp "$(adb_port)" device=Lepton model=Valve version=\"$(android_sdk_version)\" >/dev/null 2>/dev/null
+        ) &
 
         # adbd increments service.adb.tls.pairings whenever a host pairs. An adb server only
         # auto-connects to services it sees appear, and the newly paired one has seen

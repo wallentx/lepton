@@ -39,7 +39,8 @@ function run_test() {
 
     (
         ret=0
-        LEPTON_ADB_PORT=$((6554 + i)) \
+        LEPTON_ADB_PORT=$((5554 + i)) \
+        LEPTON_ADB_TLS_PORT=$((6554 + i)) \
         LEPTON_GDB_PORT=$((1336 + i)) \
         LEPTON_ADB_PAIRING_PORT=$((7554 +  i)) \
         LEPTON_LLDB_PORT=$((2336 + i)) lepton start "${name}" || ret=$?

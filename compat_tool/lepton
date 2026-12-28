@@ -651,8 +651,8 @@ EOF
         println "    ${_GREEN}$0 start dev2${_PLAIN}"
         echo
         println "Next, list the currently running containers, along with their container IP addresses, and the port forward for adb:"
-        println "You can use this port number (usually 6555) to connect via ${_GREEN}adb connect $(hostname):6555${_PLAIN} once"
-        println "your host is paired with the container (see ${_GREEN}$0 adb_pair${_PLAIN} and debugging.md)."
+        println "You can use this port number (usually 5555) to connect via ${_GREEN}adb connect <ip>:5555${_PLAIN} over the USB network"
+        println "link to this device, and adb over TLS once your host is paired (see ${_GREEN}$0 adb_pair${_PLAIN} and debugging.md)."
         echo
         println "    ${_GREEN}$0 ps${_PLAIN}"
         echo

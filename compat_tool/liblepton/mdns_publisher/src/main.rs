@@ -1,5 +1,5 @@
 use clap::{value_parser, Arg, ArgAction, Command};
-use mdns_sd::{DaemonEvent, ServiceDaemon, ServiceInfo};
+use mdns_sd::{DaemonEvent, IfKind, ServiceDaemon, ServiceInfo};
 use signal_hook::{consts::{SIGINT, SIGTERM, SIGUSR1}, iterator::Signals};
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -47,6 +47,17 @@ fn host_name() -> Option<String> {
     resolved().or_else(hostname)
 }
 
+/// Whether `name` matches `pattern`, in which '*' stands for any characters (e.g. "usb*").
+fn name_matches(pattern: &str, name: &str) -> bool {
+    match pattern.split_once('*') {
+        None => pattern == name,
+        Some((head, tail)) => {
+            let Some(rest) = name.strip_prefix(head) else { return false };
+            (0..=rest.len()).any(|i| rest.is_char_boundary(i) && name_matches(tail, &rest[i..]))
+        }
+    }
+}
+
 /// Truncates `s` to the 63 bytes a DNS label can have at most.
 fn label(mut s: String) -> String {
     while s.len() > 63 {
@@ -64,13 +75,20 @@ fn main() -> ExitCode {
              it appear again. The service instance is <host>-<name> on the host \
              Android-<host>-<name>.local, and each interface announces its own addresses. <host> \
              is the name systemd-resolved uses for this host on mDNS, so it never takes over the \
-             host's own name.",
+             host's own name. With --interface, only on the matching interfaces, whenever they exist.",
         )
         .arg(
             Arg::new("no-host-prefix")
                 .long("no-host-prefix")
                 .help("Name the instance <name>, without the host's name in front")
                 .action(ArgAction::SetTrue),
+        )
+        .arg(
+            Arg::new("interface")
+                .long("interface")
+                .value_name("PATTERN")
+                .help("Publish only on network interfaces matching this name, in which '*' matches any characters (e.g. 'usb*'); may be given multiple times")
+                .action(ArgAction::Append),
         )
         .arg(
             Arg::new("name")
@@ -97,6 +115,8 @@ fn main() -> ExitCode {
 
     let name = matches.get_one::<String>("name").unwrap();
     let no_host_prefix = matches.get_flag("no-host-prefix");
+    let only_interfaces: Vec<String> =
+        matches.get_many::<String>("interface").unwrap_or_default().cloned().collect();
     let service_type = format!("{}.local.", matches.get_one::<String>("type").unwrap());
     let port = *matches.get_one::<u16>("port").unwrap();
     let txt_record: HashMap<String, String> = match matches
@@ -136,6 +156,16 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Only answer and announce on the matching interfaces: on none to begin with, and on each one
+    // from when it shows up (below). mdns-sd keeps them selected when they go and come back.
+    let selected = |intf: &str| only_interfaces.is_empty() || only_interfaces.iter().any(|p| name_matches(p, intf));
+    let mut enabled: Vec<String> = Vec::new();
+    if !only_interfaces.is_empty() {
+        if let Err(e) = daemon.disable_interface(IfKind::All) {
+            eprintln!("Failed to select the interfaces {only_interfaces:?}: {e}");
+            return ExitCode::FAILURE;
+        }
+    }
     // mdns-sd picks up new interfaces a few seconds after they appear, but then only announces
     // services that follow the interfaces' addresses themselves, so announce ours then.
     let events = daemon.monitor().ok();
@@ -164,7 +194,19 @@ fn main() -> ExitCode {
 
         // Withdraw the service when the addresses changed, and publish it again with the new
         // ones.
-        let mut addresses: Vec<IpAddr> = interfaces().into_values().flatten().collect();
+        let interfaces: HashMap<String, Vec<IpAddr>> =
+            interfaces().into_iter().filter(|(intf, _)| selected(intf)).collect();
+        if !only_interfaces.is_empty() {
+            for intf in interfaces.keys() {
+                if !enabled.contains(intf) {
+                    match daemon.enable_interface(IfKind::Name(intf.clone())) {
+                        Ok(()) => enabled.push(intf.clone()),
+                        Err(e) => eprintln!("Failed to select the interface {intf}: {e}"),
+                    }
+                }
+            }
+        }
+        let mut addresses: Vec<IpAddr> = interfaces.into_values().flatten().collect();
         addresses.sort();
         let mut current: HashMap<String, Vec<IpAddr>> = HashMap::new();
         if !addresses.is_empty() {
@@ -251,4 +293,23 @@ fn main() -> ExitCode {
     }
     let _ = daemon.shutdown();
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::name_matches as matches;
+
+    #[test]
+    fn interface_patterns() {
+        assert!(matches("usb*", "usb0"));
+        assert!(matches("usb*", "usb12"));
+        assert!(matches("usb*", "usb"));
+        assert!(!matches("usb*", "wlan0"));
+        assert!(!matches("usb*", "xusb0"));
+        assert!(matches("usb0", "usb0"));
+        assert!(!matches("usb0", "usb1"));
+        assert!(matches("*0", "usb0"));
+        assert!(matches("u*b*", "usb3"));
+        assert!(!matches("u*b*1", "usb3"));
+    }
 }

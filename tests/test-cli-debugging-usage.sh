@@ -470,6 +470,12 @@ if [[ "$(timeout 30 "${UNKNOWN_HOST_ADB[@]}" -s localhost:6555 shell echo connec
     test_log "adb connected without the host's key being stored on the device!"
     test_failure
 fi
+# Unencrypted adb is only forwarded to the USB network link, not e.g. to here.
+"${UNKNOWN_HOST_ADB[@]}" connect localhost:5555 || true
+if [[ "$(timeout 30 "${UNKNOWN_HOST_ADB[@]}" -s localhost:5555 get-state 2>/dev/null)" == "device" ]]; then
+    test_log "unencrypted adb accepted a connection from outside the USB network link!"
+    test_failure
+fi
 "${UNKNOWN_HOST_ADB[@]}" kill-server || true
 rm -rf "${UNKNOWN_HOST_HOME}"
 
