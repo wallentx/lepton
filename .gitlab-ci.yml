@@ -223,11 +223,11 @@ tests-image-job:
         echo "Cannot skip update due to image configuration changes (which may alter the repo url or branch/tag checked out)!"
         UPDATE_ARGS=()
       fi
-      if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_valve"; then
+      if ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_valve/manifest_scripts"; then
         echo "Cannot skip update due to valve manifest changes!"
         UPDATE_ARGS=()
       fi
-      if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid"; then
+      if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid/manitest_scripts"; then
         echo "Cannot skip update due to waydroid manifest changes!"
         UPDATE_ARGS=()
       fi
