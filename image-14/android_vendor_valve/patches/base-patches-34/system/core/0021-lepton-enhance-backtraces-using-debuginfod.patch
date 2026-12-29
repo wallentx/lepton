@@ -1,15 +1,17 @@
-From f0b55edd040464325416aad401edfbefe8d9ca8b Mon Sep 17 00:00:00 2001
+From d666dd1aaa7c774357bb0fef76d9105c00de3380 Mon Sep 17 00:00:00 2001
 From: Franz-Josef Haider <frajo@frajo.fi>
 Date: Mon, 6 Jul 2026 12:04:29 +0300
 Subject: [PATCH 21/21] lepton: enhance backtraces using debuginfod.
 
 Change-Id: If0d4732f7a2a7bc10959b2ed2ed71a481ad66bd1
 ---
- debuggerd/Android.bp                |  2 +-
- debuggerd/crash_dump.cpp            |  2 +-
- debuggerd/libdebuggerd/utility.cpp  | 73 ++++++++++++++++++-----------
- debuggerd/tombstoned/tombstoned.cpp |  2 +-
- 4 files changed, 49 insertions(+), 30 deletions(-)
+ debuggerd/Android.bp                          |  2 +-
+ debuggerd/crash_dump.cpp                      | 13 +++-
+ .../include/libdebuggerd/tombstone.h          |  7 ++
+ .../libdebuggerd/tombstone_proto_to_text.cpp  |  9 +++
+ debuggerd/libdebuggerd/utility.cpp            | 73 ++++++++++++-------
+ debuggerd/tombstoned/tombstoned.cpp           |  2 +-
+ 6 files changed, 76 insertions(+), 30 deletions(-)
 
 diff --git a/debuggerd/Android.bp b/debuggerd/Android.bp
 index 439218d4d2..d511c67b71 100644
@@ -25,10 +27,35 @@ index 439218d4d2..d511c67b71 100644
  
      apex_available: [
 diff --git a/debuggerd/crash_dump.cpp b/debuggerd/crash_dump.cpp
-index a23a26925d..daf53c2b82 100644
+index a23a26925d..44451617c6 100644
 --- a/debuggerd/crash_dump.cpp
 +++ b/debuggerd/crash_dump.cpp
-@@ -467,7 +467,7 @@ int main(int argc, char** argv) {
+@@ -64,6 +64,13 @@
+ #include "protocol.h"
+ #include "util.h"
+ 
++namespace unwindstack {
++// Lepton: defined in libunwindstack_debuginfod. The source location of the
++// code at rel_pc in the ELF file with the given build id (as hex), as lines to
++// append to its backtrace frame; empty if it is unknown.
++std::string LeptonDebuginfodFrameInfo(const std::string& build_id_hex, uint64_t rel_pc);
++}  // namespace unwindstack
++
+ using android::base::ErrnoRestorer;
+ using android::base::StringPrintf;
+ using android::base::unique_fd;
+@@ -408,6 +415,10 @@ int main(int argc, char** argv) {
+   DefuseSignalHandlers();
+   InstallSigPipeHandler();
+ 
++  // Lepton: add source locations to the backtraces of tombstones, which are
++  // printed from their proto and so don't go through Unwinder::FormatFrame.
++  set_backtrace_frame_annotator(unwindstack::LeptonDebuginfodFrameInfo);
++
+   // There appears to be a bug in the kernel where our death causes SIGHUP to
+   // be sent to our process group if we exit while it has stopped jobs (e.g.
+   // because of wait_for_debugger). Use setsid to create a new process group to
+@@ -467,7 +478,7 @@ int main(int argc, char** argv) {
    //
    // Note: processes with many threads and minidebug-info can take a bit to
    //       unwind, do not make this too small. b/62828735
@@ -37,6 +64,51 @@ index a23a26925d..daf53c2b82 100644
  
    // Collect the list of open files.
    OpenFilesList open_files;
+diff --git a/debuggerd/libdebuggerd/include/libdebuggerd/tombstone.h b/debuggerd/libdebuggerd/include/libdebuggerd/tombstone.h
+index be999e04e6..791fedf806 100644
+--- a/debuggerd/libdebuggerd/include/libdebuggerd/tombstone.h
++++ b/debuggerd/libdebuggerd/include/libdebuggerd/tombstone.h
+@@ -67,6 +67,13 @@ bool tombstone_proto_to_text(
+     const Tombstone& tombstone,
+     std::function<void(const std::string& line, bool should_log)> callback);
+ 
++// Lepton: if set, tombstone_proto_to_text appends what this returns for a
++// backtrace frame (given the build id of its ELF file as hex and its pc
++// relative to that file) to the frame's line, e.g. the frame's source
++// location. Unset by default; crash_dump sets it.
++using BacktraceFrameAnnotator = std::string (*)(const std::string& build_id, uint64_t rel_pc);
++void set_backtrace_frame_annotator(BacktraceFrameAnnotator annotator);
++
+ void fill_in_backtrace_frame(BacktraceFrame* f, const unwindstack::FrameData& frame);
+ void set_human_readable_cause(Cause* cause, uint64_t fault_addr);
+ 
+diff --git a/debuggerd/libdebuggerd/tombstone_proto_to_text.cpp b/debuggerd/libdebuggerd/tombstone_proto_to_text.cpp
+index cefa2d62e6..c6dab89dfb 100644
+--- a/debuggerd/libdebuggerd/tombstone_proto_to_text.cpp
++++ b/debuggerd/libdebuggerd/tombstone_proto_to_text.cpp
+@@ -200,6 +200,12 @@ static void print_thread_registers(CallbackType callback, const Tombstone& tombs
+   print_register_row(callback, word_size, special_row, should_log);
+ }
+ 
++static BacktraceFrameAnnotator g_backtrace_frame_annotator = nullptr;
++
++void set_backtrace_frame_annotator(BacktraceFrameAnnotator annotator) {
++  g_backtrace_frame_annotator = annotator;
++}
++
+ static void print_backtrace(CallbackType callback, const Tombstone& tombstone,
+                             const google::protobuf::RepeatedPtrField<BacktraceFrame>& backtrace,
+                             bool should_log) {
+@@ -224,6 +230,9 @@ static void print_backtrace(CallbackType callback, const Tombstone& tombstone,
+       line += StringPrintf(" (offset 0x%" PRIx64 ")", frame.file_map_offset());
+     }
+     line += function + build_id;
++    if (g_backtrace_frame_annotator != nullptr && !frame.build_id().empty()) {
++      line += g_backtrace_frame_annotator(frame.build_id(), frame.rel_pc());
++    }
+     CB(should_log, "%s", line.c_str());
+   }
+ }
 diff --git a/debuggerd/libdebuggerd/utility.cpp b/debuggerd/libdebuggerd/utility.cpp
 index 742ac7c270..1c1232512a 100644
 --- a/debuggerd/libdebuggerd/utility.cpp
