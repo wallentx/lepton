@@ -43,7 +43,7 @@ mount_vulkan_layers()
             for LIBPATH in $(find "${LEPTON_LIB_DIR}/" -name *.so); do
                 local LAYER_BASENAME="$(basename "${LIBPATH}")"
                 mkdir -p "${APP_LIB_DIR}"
-                touch "${APP_LIB_DIR}/${LAYER_BASENAME}"
+                touch "${APP_LIB_DIR}/${LAYER_BASENAME}" 2>/dev/null || true
                 PARENT_UID=0 PARENT_GID=0 /system/bin/mount -o rbind "${LEPTON_LIB_DIR}/${LAYER_BASENAME}" "${APP_LIB_DIR}/${LAYER_BASENAME}"
             done
         done

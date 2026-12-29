@@ -1,0 +1,50 @@
+From 46b75d6bcc14fde2817f5957f045f305f839dbd2 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Wed, 16 Dec 2026 11:17:29 +0000
+Subject: [PATCH] lepton: Store adb keys in ro.lepton.adb_keys_dir.
+
+---
+ .../com/android/server/adb/AdbDebuggingManager.java | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/services/core/java/com/android/server/adb/AdbDebuggingManager.java b/services/core/java/com/android/server/adb/AdbDebuggingManager.java
+index 166a13e..05d7a36 100644
+--- a/services/core/java/com/android/server/adb/AdbDebuggingManager.java
++++ b/services/core/java/com/android/server/adb/AdbDebuggingManager.java
+@@ -167,6 +167,7 @@ public class AdbDebuggingManager {
+     private static final String LEPTON_PAIRING_PORT_PROPERTY = "ro.lepton.adb_pairing_port";
+     private static final String LEPTON_GUID_PROPERTY = "ro.lepton.adb_guid";
+     private static final String LEPTON_PAIRINGS_PROPERTY = "service.adb.tls.pairings";
++    private static final String LEPTON_ADB_KEYS_DIR_PROPERTY = "ro.lepton.adb_keys_dir";
+ 
+     private static boolean isLeptonAdbWifi() {
+         return SystemProperties.getInt(LEPTON_PAIRING_PORT_PROPERTY, 0) > 0;
+@@ -1662,6 +1663,13 @@ public class AdbDebuggingManager {
+     private static File getAdbFile(String fileName) {
+         File dataDir = Environment.getDataDirectory();
+         File adbDir = new File(dataDir, ADB_DIRECTORY);
++        final String leptonAdbKeysDir = SystemProperties.get(LEPTON_ADB_KEYS_DIR_PROPERTY);
++        if (!leptonAdbKeysDir.isEmpty()) {
++            // lepton: Keep the keys of paired hosts in ro.lepton.adb_keys_dir, which is on the
++            // host and outlives the baked /data. adbd reads adb_keys from there too.
++            adbDir = new File(leptonAdbKeysDir);
++            adbDir.mkdirs();
++        }
+ 
+         if (!adbDir.exists()) {
+             Slog.e(TAG, "ADB data directory does not exist");
+@@ -1858,8 +1866,9 @@ public class AdbDebuggingManager {
+                 mFingerprints);
+ 
+         try {
+-            File userKeys = new File("/data/misc/adb/adb_keys");
+-            if (userKeys.exists()) {
++            // lepton: Wherever getUserKeyFile() keeps them, e.g. ro.lepton.adb_keys_dir.
++            File userKeys = getUserKeyFile();
++            if (userKeys != null && userKeys.exists()) {
+                 dump.write("user_keys", AdbDebuggingManagerProto.USER_KEYS,
+                            FileUtils.readTextFile(userKeys, 0, null));
+             } else {
+-- 
+2.34.1
+

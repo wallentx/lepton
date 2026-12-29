@@ -1,0 +1,92 @@
+From 0573df5c8944b3b278264e769e62e085018357c3 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Sun, 13 Dec 2026 12:02:22 +0000
+Subject: [PATCH 3/4] lepton: Serve adb over TLS on a fixed port.
+
+---
+ daemon/adb_wifi.cpp | 33 +++++++++++++++++++++++++++++++++
+ daemon/main.cpp     |  8 +++++++-
+ 2 files changed, 40 insertions(+), 1 deletion(-)
+
+diff --git a/daemon/adb_wifi.cpp b/daemon/adb_wifi.cpp
+index 8c93aeb..e51b599 100644
+--- a/daemon/adb_wifi.cpp
++++ b/daemon/adb_wifi.cpp
+@@ -18,6 +18,7 @@
+ 
+ #include <unistd.h>
+ #include <optional>
++#include <thread>
+ 
+ #include <adbd_auth.h>
+ #include <android-base/properties.h>
+@@ -183,6 +184,29 @@ static void disable_wifi_debugging() {
+     SetProperty(kWifiPortProp, "");
+ }
+ 
++// lepton: If ro.lepton.adb_tls_port is set, serve adb over TLS on that fixed
++// port from the start (or not at all if it is 0), so the host can publish it as
++// _adb-tls-connect._tcp and hosts that paired before connect without wireless
++// debugging being switched on. Pairing goes through Settings, whose pairing
++// server runs in system_server on ro.lepton.adb_pairing_port.
++const char kLeptonTlsPortProp[] = "ro.lepton.adb_tls_port";
++
++static void start_lepton_tls_server(int port) {
++    // TlsServer::Start() waits for the fdevent looper, which isn't running yet.
++    std::thread([port]() {
++        adb_thread_setname("lepton tls");
++        sTlsServer = new TlsServer(port);
++        if (!sTlsServer->Start()) {
++            LOG(ERROR) << "Failed to start the TLS server on port " << port;
++            delete sTlsServer;
++            sTlsServer = nullptr;
++            return;
++        }
++        LOG(INFO) << "lepton: adb over TLS on port " << sTlsServer->port();
++        SetProperty(kWifiPortProp, std::to_string(sTlsServer->port()));
++    }).detach();
++}
++
+ // Watches for the #kWifiEnabledProp property to toggle the TlsServer
+ static void start_wifi_enabled_observer() {
+     std::thread([]() {
+@@ -210,6 +234,15 @@ static void start_wifi_enabled_observer() {
+ void adbd_wifi_init(AdbdAuthContext* ctx) {
+     auth_ctx = ctx;
+ #if defined(__ANDROID__)
++    if (!GetProperty(kLeptonTlsPortProp, "").empty()) {
++        // The TLS server stays up for adbd's lifetime, so don't let
++        // persist.adb.tls_server.enable stop it or move it to another port.
++        int lepton_tls_port = GetIntProperty(kLeptonTlsPortProp, 0, 0, 65535);
++        if (lepton_tls_port > 0) {
++            start_lepton_tls_server(lepton_tls_port);
++        }
++        return;
++    }
+     start_wifi_enabled_observer();
+ #endif  //__ANDROID__
+ }
+diff --git a/daemon/main.cpp b/daemon/main.cpp
+index e5424b7..126deeb 100644
+--- a/daemon/main.cpp
++++ b/daemon/main.cpp
+@@ -252,9 +252,15 @@ int adbd_main(int server_port) {
+     // If one of these properties is set, also listen on that port.
+     // If one of the properties isn't set and we couldn't listen on usb, listen
+     // on the default port.
++    // lepton: If ro.lepton.adb_tls_port is set, adb is only served over TLS on that port (see
++    // adb_wifi.cpp), to paired hosts, or not at all if it is 0. Never unauthenticated over TCP.
++    bool lepton_tls_only = !android::base::GetProperty("ro.lepton.adb_tls_port", "").empty();
++
+     std::vector<std::string> addrs;
+     std::string prop_addr = android::base::GetProperty("service.adb.listen_addrs", "");
+-    if (prop_addr.empty()) {
++    if (lepton_tls_only) {
++        LOG(INFO) << "adbd not listening for plain TCP connections";
++    } else if (prop_addr.empty()) {
+         std::string prop_port = android::base::GetProperty("service.adb.tcp.port", "");
+         if (prop_port.empty()) {
+             prop_port = android::base::GetProperty("persist.adb.tcp.port", "");
+-- 
+2.34.1
+

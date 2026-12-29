@@ -192,7 +192,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     persist.bluetooth.enable=false
 
 PRODUCT_PRODUCT_PROPERTIES+= \
-    ro.adb.secure=0 \
+    ro.adb.secure=1 \
     ro.debuggable=1
 
 PRODUCT_PACKAGES += com.android.permission
@@ -219,7 +219,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     persist.bluetooth.enable=false
 
 PRODUCT_PRODUCT_PROPERTIES+= \
-    ro.adb.secure=0 \
+    ro.adb.secure=1 \
     ro.debuggable=1
 
 # device/google/cuttlefish is not synced (see 13-trim.xml); the only module that

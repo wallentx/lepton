@@ -1,0 +1,65 @@
+From e02491695cdcb009a2e86501ba3e68d4cad2456c Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Mon, 14 Dec 2026 17:06:24 +0000
+Subject: [PATCH 1017/1017] lepton: Don't publish adb via mDNS from adbd.
+
+---
+ adb/daemon/adb_wifi.cpp |  5 +----
+ adb/daemon/main.cpp     | 18 ++----------------
+ 2 files changed, 3 insertions(+), 20 deletions(-)
+
+diff --git a/adb/daemon/adb_wifi.cpp b/adb/daemon/adb_wifi.cpp
+index 3ba9b0e..e420dda 100644
+--- a/adb/daemon/adb_wifi.cpp
++++ b/adb/daemon/adb_wifi.cpp
+@@ -156,8 +156,6 @@ const char kWifiPortProp[] = "service.adb.tls.port";
+ const char kWifiEnabledProp[] = "persist.adb.tls_server.enable";
+ 
+ static void enable_wifi_debugging() {
+-    start_mdnsd();
+-
+     if (sTlsServer != nullptr) {
+         delete sTlsServer;
+     }
+@@ -169,8 +167,7 @@ static void enable_wifi_debugging() {
+         return;
+     }
+ 
+-    // Start mdns connect service for discovery
+-    register_adb_secure_connect_service(sTlsServer->port());
++    // lepton: No mdns connect service; Lepton publishes it from the host.
+     LOG(INFO) << "adb wifi started on port " << sTlsServer->port();
+     SetProperty(kWifiPortProp, std::to_string(sTlsServer->port()));
+ }
+diff --git a/adb/daemon/main.cpp b/adb/daemon/main.cpp
+index 52db36f..e5368f9 100644
+--- a/adb/daemon/main.cpp
++++ b/adb/daemon/main.cpp
+@@ -171,22 +171,8 @@ static void drop_privileges(int server_port) {
+ #endif
+ 
+ static void setup_adb(const std::vector<std::string>& addrs) {
+-#if defined(__ANDROID__)
+-    // Get the first valid port from addrs and setup mDNS.
+-    int port = -1;
+-    std::string error;
+-    for (const auto& addr : addrs) {
+-        port = get_host_socket_spec_port(addr, &error);
+-        if (port != -1) {
+-            break;
+-        }
+-    }
+-    if (port == -1) {
+-        port = DEFAULT_ADB_LOCAL_TRANSPORT_PORT;
+-    }
+-    LOG(INFO) << "Setup mdns on port= " << port;
+-    setup_mdns(port);
+-#endif
++    // lepton: Don't publish adb via mDNS from inside the container. Lepton
++    // publishes it from the host (lepton-mdns-publish), under its own names.
+     for (const auto& addr : addrs) {
+         LOG(INFO) << "adbd listening on " << addr;
+         local_init(addr);
+-- 
+2.34.1
+

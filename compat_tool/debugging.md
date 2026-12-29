@@ -1,32 +1,60 @@
 # Debugging
 
-Lepton publishes itself via mdns. This means if the adb server is started with mdns auto connect enabled you can find the lepton instance on your host via:
+## Connecting adb
+
+In SteamOS devmode, Lepton serves adb over TLS and publishes it via mDNS (`_adb-tls-connect._tcp`). Like on any
+Android device, only hosts that paired with it may connect (`ro.adb.secure=1`). A stock adb server auto-connects to
+TLS devices it has paired with, so after pairing once, `adb devices` shows the instance whenever it is running, with
+no environment variable set. Pairing works like on any Android device, through wireless debugging, except that it
+doesn't need Wi-Fi:
+
+1. On the device, open Settings > System > Developer options > Wireless debugging (Developer options are on by
+   default), switch it on and tap "Pair device with pairing code". For contexts that only show their app, run
+   `lepton adb_pair <context>` to open that screen on top of the app.
+2. On the host, pair with the code shown there:
 
 ```
-adb devices
+adb mdns services                                      # find the *._adb-tls-pairing._tcp instance
+adb pair lepton-<id>-<context> <code>
 ```
 
-without doing anything special. But in order for this to work you need to ensure that your adb server on your host was started with mdns auto connect enabled:
+`adb pair <ip>:<port> <code>` works too. adb over TLS is on port 6555 and pairing on 7555 (or higher, depending on
+the instance; override with `LEPTON_ADB_TLS_PORT` and `LEPTON_ADB_PAIRING_PORT`). The device shows up in `adb devices` within
+a few seconds, and under "Paired devices" in Wireless debugging. The Wireless debugging switch only needs to be on
+for pairing: paired hosts connect while it's off too.
+
+`<id>` is derived from the machine's `/etc/machine-id`, so it is unique per device (e.g. per Steam Frame) and doesn't
+change when the device is renamed. Pairing stores the guid `lepton-<id>` in the host's
+`~/.android/adb_known_hosts.pb`, and the host's key in `~/.config/lepton/keys/adb_keys` on the device (instead of
+`/data/misc/adb` in the container; Lepton mounts `~/.config/lepton` at `/lepton/config`), so pairings survive clearing
+the baked data. All contexts on a device share the keys and start their names with the guid, so pairing with one
+context is enough: the host auto-connects to every context on that device. As on any Android device, a pairing that
+isn't used for 7 days expires, unless "Disable adb authorization timeout" is on in Developer options.
+
+Instead of pairing, a host's key (`~/.android/adbkey.pub`) can also be added to that `adb_keys` directly, e.g. for
+automated tests; then `adb connect <ip>:6555` works.
+
+### Unencrypted adb over USB
+
+In devkit mode, SteamOS sets up a network link over the USB cable to the development machine (`usb0` for the first
+USB-C port, on which the device is `10.86.200.233`; `usbN` and `10.86.(200+N).233` for port N). On these links, and
+only there, Lepton also serves unencrypted adb (`_adb._tcp`) on port 5555 (or higher, depending on the instance; override
+with `LEPTON_ADB_PORT`), as it did before adb over TLS, and publishes it via mDNS as `_adb._tcp`:
 
 ```
-adb kill-server
-ADB_MDNS_AUTO_CONNECT=adb adb start-server
+adb connect 10.86.200.233:5555
 ```
 
-Or on windows:
+As over a USB cable, no key is needed: hosts on these links connect without pairing and without "Allow USB
+debugging?". `adb tcpip <port>` works as on any Android device. The port is only forwarded from the device's
+addresses on those links, as they show up (with pesto(1)), and only published on them (`LEPTON_ADB_USB_INTERFACES`,
+by default `usb*`), so over Wi-Fi and other networks adb is only served over TLS, to paired hosts. Without pesto(1),
+unencrypted adb is forwarded on all networks and needs the host's key ("Allow USB debugging?").
 
-```
-adb kill-server
-set ADB_MDNS_AUTO_CONNECT=adb
-adb start-server
-```
+### Devmode only
 
-On Arch Linux the package https://aur.archlinux.org/packages/android-sdk-platform-tools provides an adb server with the auto connect functionality built in.
-But remember to specify the full path to adb, or add it to your PATH:
-
-```
-/opt/android-sdk/platform-tools/adb
-```
+Lepton serves adb (over TLS, and unencrypted adb over USB), publishes it via mDNS and allows wireless debugging without Wi-Fi only if
+SteamOS devmode is enabled (`/etc/steamos-devkit-enabled` exists). Otherwise adbd doesn't listen on the network.
 
 ## Debugging lepton
 

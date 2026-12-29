@@ -1,0 +1,36 @@
+From 67c7baeb0fa7fa515f70ada8578b3df147db0da1 Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Mon, 28 Dec 2026 10:12:49 +0000
+Subject: [PATCH] lepton: Serve unencrypted adb again, unless network adb is off.
+
+---
+ adb/daemon/main.cpp | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/adb/daemon/main.cpp b/adb/daemon/main.cpp
+index e5368f9..e969ca2 100644
+--- a/adb/daemon/main.cpp
++++ b/adb/daemon/main.cpp
+@@ -243,14 +243,14 @@ int adbd_main(int server_port) {
+     // If one of these properties is set, also listen on that port.
+     // If one of the properties isn't set and we couldn't listen on usb, listen
+     // on the default port.
+-    // lepton: If ro.lepton.adb_tls_port is set, adb is only served over TLS on that port (see
+-    // adb_wifi.cpp), to paired hosts, or not at all if it is 0. Never unauthenticated over TCP.
+-    bool lepton_tls_only = !android::base::GetProperty("ro.lepton.adb_tls_port", "").empty();
++    // lepton: With ro.lepton.adb_tls_port=0, adb isn't served on the network at all. Otherwise
++    // unencrypted adb is served as usual (service.adb.tcp.port, `adb tcpip`), next to adb over TLS.
++    bool lepton_no_network = android::base::GetProperty("ro.lepton.adb_tls_port", "") == "0";
+ 
+     std::vector<std::string> addrs;
+     std::string prop_addr = android::base::GetProperty("service.adb.listen_addrs", "");
+-    if (lepton_tls_only) {
+-        LOG(INFO) << "adbd not listening for plain TCP connections";
++    if (lepton_no_network) {
++        LOG(INFO) << "adbd not listening on the network";
+     } else if (prop_addr.empty()) {
+         std::string prop_port = android::base::GetProperty("service.adb.tcp.port", "");
+         if (prop_port.empty()) {
+-- 
+2.34.1
+

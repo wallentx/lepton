@@ -104,6 +104,9 @@ unset SteamAppId
 
 test_log "Testing too high sdk version."
 
+# adb is only served in devmode.
+sudo /usr/bin/steamos-polkit-helpers/steamos-devkit-mode --enable
+
 monitor_logcat dev &
 LOGCAT_PID="$!"
 
@@ -111,8 +114,8 @@ LOGCAT_PID="$!"
 
 wait_for_boot dev
 
-/usr/lib/android-sdk/platform-tools/adb connect localhost:5555
-if /usr/lib/android-sdk/platform-tools/adb -s localhost:5555 install tests/test-apk3.apk; then
+connect_adb dev
+if /usr/lib/android-sdk/platform-tools/adb -s localhost:6555 install tests/test-apk3.apk; then
     test_log "adb install with too high sdk version failed since adb install succeeded."
     test_failure
 fi

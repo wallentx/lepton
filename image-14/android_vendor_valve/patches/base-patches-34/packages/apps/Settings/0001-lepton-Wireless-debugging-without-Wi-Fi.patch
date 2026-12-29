@@ -1,0 +1,36 @@
+From 9fe49791593220156b855be9f00a6ca675798beb Mon Sep 17 00:00:00 2001
+From: Franz-Josef Haider <frajo@frajo.fi>
+Date: Tue, 15 Dec 2026 16:14:42 +0000
+Subject: [PATCH] lepton: Wireless debugging without Wi-Fi.
+
+---
+ .../development/WirelessDebuggingPreferenceController.java  | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/com/android/settings/development/WirelessDebuggingPreferenceController.java b/src/com/android/settings/development/WirelessDebuggingPreferenceController.java
+index b9171ac..336cf72 100644
+--- a/src/com/android/settings/development/WirelessDebuggingPreferenceController.java
++++ b/src/com/android/settings/development/WirelessDebuggingPreferenceController.java
+@@ -27,6 +27,7 @@ import android.os.Handler;
+ import android.os.Looper;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
++import android.os.SystemProperties;
+ import android.provider.Settings;
+ import android.util.Log;
+ import android.widget.Toast;
+@@ -139,6 +140,11 @@ public class WirelessDebuggingPreferenceController extends DeveloperOptionsPrefe
+      * Returns true if connected to Wi-Fi network.
+      */
+     public static boolean isWifiConnected(Context context) {
++        // lepton: The container has no Wi-Fi network of its own, and wireless debugging doesn't
++        // need one there (see AdbDebuggingManager).
++        if (SystemProperties.getInt("ro.lepton.adb_pairing_port", 0) > 0) {
++            return true;
++        }
+         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(
+                 Context.CONNECTIVITY_SERVICE);
+         if (cm == null) {
+-- 
+2.34.1
+

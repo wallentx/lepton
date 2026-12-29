@@ -457,9 +457,30 @@ wait_for_boot dev
 
 wait_for_process adbd
 
-/usr/lib/android-sdk/platform-tools/adb devices
-/usr/lib/android-sdk/platform-tools/adb connect localhost:5555
-/usr/lib/android-sdk/platform-tools/adb -s localhost:5555 install test-apk.apk
+test_log "Testing that adb refuses hosts whose key isn't stored"
+
+# A second adb server with an empty HOME, so it generates a key of its own that isn't in the
+# context's adb_keys, on its own server port, so it doesn't touch the regular server.
+UNKNOWN_HOST_HOME="$(mktemp -d)"
+UNKNOWN_HOST_ADB=(env -u ANDROID_SDK_HOME -u ANDROID_USER_HOME HOME="${UNKNOWN_HOST_HOME}"
+                  ANDROID_ADB_SERVER_PORT=5038 /usr/lib/android-sdk/platform-tools/adb)
+wait_for_listen 6555 || test_failure
+"${UNKNOWN_HOST_ADB[@]}" connect localhost:6555 || true
+if [[ "$(timeout 30 "${UNKNOWN_HOST_ADB[@]}" -s localhost:6555 shell echo connected 2>/dev/null)" == *connected* ]]; then
+    test_log "adb connected without the host's key being stored on the device!"
+    test_failure
+fi
+# Unencrypted adb is only forwarded to the USB network link, not e.g. to here.
+"${UNKNOWN_HOST_ADB[@]}" connect localhost:5555 || true
+if [[ "$(timeout 30 "${UNKNOWN_HOST_ADB[@]}" -s localhost:5555 get-state 2>/dev/null)" == "device" ]]; then
+    test_log "unencrypted adb accepted a connection from outside the USB network link!"
+    test_failure
+fi
+"${UNKNOWN_HOST_ADB[@]}" kill-server || true
+rm -rf "${UNKNOWN_HOST_HOME}"
+
+connect_adb dev
+/usr/lib/android-sdk/platform-tools/adb -s localhost:6555 install test-apk.apk
 
 if [[ "$(lepton ps | grep "dev" | grep com.example.neon42 | grep "${_GREEN}")" == "" ]]; then
     test_log "adb install failed!"

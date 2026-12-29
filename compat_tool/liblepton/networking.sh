@@ -178,10 +178,19 @@ function podman_network_options()
     PODMAN_NETWORK_OPTIONS+=" --map-gw"
 
     if [[ "${LEPTON_NO_PORT_FORWARDING:-false}" != "false" ]]; then
-        PODMAN_NETWORK_OPTIONS+=" -t $(adb_port) -t $(lldb_port) -t $(gdb_port)"
+        PODMAN_NETWORK_OPTIONS+=" -t $(adb_tls_port) -t $(adb_pairing_port) -t $(lldb_port) -t $(gdb_port)"
+    elif command -v pesto >/dev/null; then
+        # The ports that are bound in the container except unencrypted adb (-t ~<adb_port>,auto),
+        # which is only forwarded from the USB network links. forward_ports adds those forwards
+        # through pasta's control socket, as podman splits these options at commas.
+        PODMAN_NETWORK_OPTIONS+=" -t none"
+        PODMAN_NETWORK_OPTIONS+=" -u auto"
     else
         PODMAN_NETWORK_OPTIONS+=" -t auto"
         PODMAN_NETWORK_OPTIONS+=" -u auto"
+    fi
+    if command -v pesto >/dev/null; then
+        PODMAN_NETWORK_OPTIONS+=" -c $(pasta_socket)"
     fi
 
     PODMAN_NETWORK_OPTIONS+=" --no-splice"
@@ -195,6 +204,59 @@ function podman_network_options()
     print "--network=pasta:${PODMAN_NETWORK_OPTIONS// /,}"
 }
 
+# The control socket of pasta(1) for the context's container, for pesto(1) (see forward_ports).
+# It goes with the prefix.
+function pasta_socket()
+{
+    print "$(prefix "$@")/pasta.sock"
+}
+
+# Add the forwards to the context's pasta that its options can't have (see
+# podman_network_options): the ports that are bound in the container except unencrypted adb
+# (adb_port), and adb_port from the device's address on each USB network link to a development
+# machine (adb_usb_interfaces) as it shows up (ip monitor, in devmode). The latter stay when a link
+# goes away, and work again when it comes back with the same address. Runs until killed with the
+# lepton that started the container (see kill_descendants).
+function forward_ports()
+{
+    local CONTEXT="${1:-${LEPTON_CONTEXT}}"
+    local SOCKET="$(pasta_socket "${CONTEXT}")"
+    local PORT="$(adb_port "${CONTEXT}")"
+    local PATTERN="$(adb_usb_interfaces)"
+    local -A FORWARDED=()
+    local LINE INTF ADDRESS
+
+    # podman has started pasta by the time the container runs.
+    podman wait --condition=running "lepton-${CONTEXT}" >/dev/null 2>&1 || return 0
+    [[ -S "${SOCKET}" ]] || return 0
+
+    if [[ "${LEPTON_NO_PORT_FORWARDING:-false}" == "false" ]]; then
+        pesto -A -t "~${PORT},auto" "${SOCKET}" >/dev/null ||
+            println "Failed to forward the ports of lepton-${CONTEXT}"
+    fi
+
+    steamos_devmode_enabled || return 0
+
+    # The addresses as they are added, and those that are there already (listed after ip monitor
+    # has started, so that none get lost in between).
+    while read -r LINE; do
+        [[ -S "${SOCKET}" ]] || break
+        # e.g. "7: usb0    inet 10.86.200.233/29 brd ...", but not "Deleted 7: usb0 ..."
+        [[ "${LINE}" =~ ^[0-9]+:\ +([^ ]+)\ +inet\ ([0-9.]+)/ ]] || continue
+        INTF="${BASH_REMATCH[1]}"
+        ADDRESS="${BASH_REMATCH[2]}"
+        # shellcheck disable=SC2053 # PATTERN is a pattern
+        if [[ "${INTF}" == ${PATTERN} && -z "${FORWARDED[${ADDRESS}]:-}" ]] &&
+            pesto -A -t "${ADDRESS}/${PORT}" "${SOCKET}" >/dev/null 2>&1; then
+            FORWARDED[${ADDRESS}]=1
+        fi
+    done < <(
+        ip -4 -o monitor address 2>/dev/null &
+        ip -4 -o addr show 2>/dev/null
+        wait
+    )
+}
+
 function setup_podman_network()
 {
     if is_sysbake; then
@@ -202,6 +264,8 @@ function setup_podman_network()
     else
         setup_podman_port_forwards
         export LEPTON_ADB_PORT="${LEPTON_ADB_PORT:-$((5555 + $(lepton_port_offset)))}"
+        export LEPTON_ADB_TLS_PORT="${LEPTON_ADB_TLS_PORT:-$((6555 + $(lepton_port_offset)))}"
+        export LEPTON_ADB_PAIRING_PORT="${LEPTON_ADB_PAIRING_PORT:-$((7555 + $(lepton_port_offset)))}"
         export LEPTON_GDB_PORT="${LEPTON_GDB_PORT:-$((1337 + $(lepton_port_offset)))}"
         export LEPTON_LLDB_PORT="${LEPTON_LLDB_PORT:-$((2337 + $(lepton_port_offset)))}"
         podman_cmdline "$(podman_network_options)"

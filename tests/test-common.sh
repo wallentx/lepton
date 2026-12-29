@@ -135,6 +135,42 @@ function wait_for_listen()
     return 0
 }
 
+# adb is only served in devmode, over TLS, to paired hosts (ro.adb.secure=1). Instead of pairing
+# through Settings, add this host's adb key to the adb_keys of all contexts (in
+# ~/.config/lepton/keys, see debugging.md), then connect.
+function connect_adb()
+{
+    local context="$1" port="${2:-6555}"
+    local adb=/usr/lib/android-sdk/platform-tools/adb
+
+    # Creates ~/.android/adbkey.pub if there is none yet.
+    "${adb}" start-server
+    local keys_dir="${HOME}/.config/lepton/keys"
+    mkdir -p "${keys_dir}"
+    if ! grep -qxF "$(cat ~/.android/adbkey.pub)" "${keys_dir}/adb_keys" 2>/dev/null; then
+        cat ~/.android/adbkey.pub >> "${keys_dir}/adb_keys"
+    fi
+    wait_for_listen "${port}" || return 1
+
+    # Retry for a while: the port is forwarded before adbd listens, and adbd may not take the
+    # key right away. If it never does, log what the host and the container see.
+    local end=$((SECONDS + 30))
+    until [[ "$("${adb}" connect "localhost:${port}" 2>&1)" == *"connected to"* ]] &&
+          [[ "$(timeout 10 "${adb}" -s "localhost:${port}" get-state 2>/dev/null)" == "device" ]]; do
+        if (( SECONDS >= end )); then
+            test_log "adb failed to connect to ${context} on port ${port} within 30 seconds."
+            test_log "host key: $(cut -c1-32 ~/.android/adbkey.pub 2>&1)"
+            test_log "host keys: $(ls -ln "${keys_dir}" 2>&1; cut -c1-32 "${keys_dir}/adb_keys" 2>&1)"
+            test_log "container keys: $(lepton run "${context}" sh -c 'id; ps -A -o USER,PID,NAME | grep adbd
+                getprop ro.lepton.adb_keys_dir; ls -ln /lepton/config /lepton/config/keys
+                cut -c1-32 /lepton/config/keys/adb_keys' 2>&1 || true)"
+            return 1
+        fi
+        "${adb}" disconnect "localhost:${port}" >/dev/null 2>&1 || true
+        sleep 1
+    done
+}
+
 function wait_for_boot()
 {
     local name="$1" max_time="${2:-30}"

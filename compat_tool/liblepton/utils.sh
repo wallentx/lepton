@@ -48,6 +48,60 @@ function adb_port()
     podman inspect -f '{{ index .Config.Labels "adb_port" }}' "lepton-${1:-${LEPTON_CONTEXT}}" 2>/dev/null || true
 }
 
+function adb_tls_port()
+{
+    if [[ -n "${LEPTON_ADB_TLS_PORT:-}" ]]; then
+        print "${LEPTON_ADB_TLS_PORT}"
+        return
+    fi
+    podman inspect -f '{{ index .Config.Labels "adb_tls_port" }}' "lepton-${1:-${LEPTON_CONTEXT}}" 2>/dev/null || true
+}
+
+# The USB network links to development machines, which SteamOS sets up in devkit mode (usbN for
+# USB-C port N, see typec-plug-event.sh in holo), as a pattern. Unencrypted adb on adb_port is only
+# forwarded and published there.
+function adb_usb_interfaces()
+{
+    print "${LEPTON_ADB_USB_INTERFACES:-usb*}"
+}
+
+function adb_pairing_port()
+{
+    if [[ -n "${LEPTON_ADB_PAIRING_PORT:-}" ]]; then
+        print "${LEPTON_ADB_PAIRING_PORT}"
+        return
+    fi
+    podman inspect -f '{{ index .Config.Labels "adb_pairing_port" }}' "lepton-${1:-${LEPTON_CONTEXT}}" 2>/dev/null || true
+}
+
+# An id that is unique per machine (e.g. per Steam Frame) and stable across reboots and
+# reinstalls of lepton: a hash of /etc/machine-id, so the machine id itself isn't exposed
+# on the network.
+function lepton_machine_id()
+{
+    local MACHINE_ID="$(cat /etc/machine-id 2>/dev/null || true)"
+    if [[ -z "${MACHINE_ID}" ]]; then
+        MACHINE_ID="$(cat /proc/sys/kernel/hostname)"
+    fi
+    printf '%s' "lepton-adb-${MACHINE_ID}" | sha256sum | cut -c1-12
+}
+
+# The name of the adb-over-TLS and pairing mDNS instances:
+# lepton-<machine id>-<context>.
+function adb_tls_instance_name()
+{
+    local CONTEXT="${1:-${LEPTON_CONTEXT}}"
+    print "$(adb_guid)-${CONTEXT}"
+}
+
+# The guid adbd hands to hosts that pair with it: lepton-<machine id>. The host then
+# auto-connects to every _adb-tls-connect._tcp instance whose name starts with it, i.e. to
+# all contexts on this machine, which share the keys of the paired hosts.
+function adb_guid()
+{
+    print "lepton-$(lepton_machine_id)"
+}
+
 # Faster alternative to invoking $(basename foo)
 function lepton_basename()
 {

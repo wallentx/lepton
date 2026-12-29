@@ -174,6 +174,7 @@ _lepton_completions()
         lldb_attach
         kill_gdb_server
         kill_lldb_server
+        adb_pair
 
         apk_info
         wait_for_prop
@@ -289,7 +290,8 @@ _lepton_completions()
             fi
             ;;
         shell|attach|run|exec|stop|kill|logcat|logsetup|wait_for_prop|\
-        gdb_server|lldb_server|gdb_attach|lldb_attach|kill_gdb_server|kill_lldb_server)
+        gdb_server|lldb_server|gdb_attach|lldb_attach|kill_gdb_server|kill_lldb_server|\
+        adb_pair)
             if (( CWORD == 2 )); then
                 _lepton_add_matching "${CUR}" < <(_lepton_lib _lepton_q_live_targets)
             fi

@@ -73,6 +73,11 @@ function setup_mounts()
     if steamos_devmode_enabled; then
         mkdir -p "${HOME}/.cache/debuginfod_client"
         podman_mount_entry "${HOME}/.cache/debuginfod_client" "/debuginfo.cache" rw
+
+        # Lepton's configuration on the host, e.g. the keys of the hosts paired for adb
+        # (ro.lepton.adb_keys_dir), which outlive the baked data.
+        mkdir -p "${HOME}/.config/lepton/keys"
+        podman_mount_entry "${HOME}/.config/lepton" "/lepton/config" rw
     fi
 
     println "Setting up overlays"
