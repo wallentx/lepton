@@ -227,7 +227,7 @@ tests-image-job:
         echo "Cannot skip update due to valve manifest changes!"
         UPDATE_ARGS=()
       fi
-      if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid/manitest_scripts"; then
+      if [[ -d "${IMAGE_DIR}/android_vendor_waydroid" ]] && ! git diff --quiet "$PREVIOUS_TAG" "${CI_COMMIT_SHA}" -- "$IMAGE_DIR/android_vendor_waydroid/manifest_scripts"; then
         echo "Cannot skip update due to waydroid manifest changes!"
         UPDATE_ARGS=()
       fi
