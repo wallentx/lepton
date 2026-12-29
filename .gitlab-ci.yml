@@ -178,12 +178,12 @@ tests-image-job:
 
   script:
     - |
-      if [[ -n "${CI_COMMIT_TAG:-}" ]] || [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ "${CI_COMMIT_BRANCH:-}" == "main" ]]; then
+      if [[ -n "${CI_COMMIT_TAG:-}" ]] || [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ -n "${CI_COMMIT_BRANCH:-}" ]]; then
         # Ensure tags are available for comparison in CI environments with shallow clones
         git fetch --tags --force --prune origin >/dev/null 2>&1 || true
 
         # Find the previous version tag
-        if [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ "${CI_COMMIT_BRANCH:-}" == "main" ]]; then
+        if [[ "${CI_PIPELINE_SOURCE:-}" == "merge_request_event" ]] || [[ -n "${CI_COMMIT_BRANCH:-}" ]]; then
           PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
         else
           PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n '/^'"$CI_COMMIT_TAG"'$/{n;p;q}' || true)
