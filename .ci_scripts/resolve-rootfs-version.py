@@ -67,7 +67,7 @@ def resolve(job_name: str, rootfs_version: str) -> int:
 
     if rootfs_version == "latest":
         return _resolve_latest(api_url, token, job_name)
-    return _resolve_ref(api_url, token, job_name, rootfs_version)
+    return _resolve_ref(api_url, token, rootfs_version, job_name)
 
 if __name__ == "__main__":
     if len(sys.argv) != 3 or not sys.argv[1]:
