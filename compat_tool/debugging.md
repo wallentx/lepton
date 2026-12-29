@@ -15,7 +15,7 @@ doesn't need Wi-Fi:
 
 ```
 adb mdns services                                      # find the *._adb-tls-pairing._tcp instance
-adb pair android-<id>-lepton-<context> <code>
+adb pair lepton-<id>-<context> <code>
 ```
 
 `adb pair <ip>:<port> <code>` works too. adb over TLS is on port 6555 and pairing on 7555 (or higher, depending on
@@ -24,7 +24,7 @@ a few seconds, and under "Paired devices" in Wireless debugging. The Wireless de
 for pairing: paired hosts connect while it's off too.
 
 `<id>` is derived from the machine's `/etc/machine-id`, so it is unique per device (e.g. per Steam Frame) and doesn't
-change when the device is renamed. Pairing stores the guid `android-<id>` in the host's
+change when the device is renamed. Pairing stores the guid `lepton-<id>` in the host's
 `~/.android/adb_known_hosts.pb`, and the host's key in `~/.config/lepton/keys/adb_keys` on the device (instead of
 `/data/misc/adb` in the container; Lepton mounts `~/.config/lepton` at `/lepton/config`), so pairings survive clearing
 the baked data. All contexts on a device share the keys and start their names with the guid, so pairing with one

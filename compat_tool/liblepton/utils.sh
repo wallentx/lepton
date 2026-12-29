@@ -87,19 +87,19 @@ function lepton_machine_id()
 }
 
 # The name of the adb-over-TLS and pairing mDNS instances:
-# android-<machine id>-lepton-<context>.
+# lepton-<machine id>-<context>.
 function adb_tls_instance_name()
 {
     local CONTEXT="${1:-${LEPTON_CONTEXT}}"
-    print "$(adb_guid)-lepton-${CONTEXT}"
+    print "$(adb_guid)-${CONTEXT}"
 }
 
-# The guid adbd hands to hosts that pair with it: android-<machine id>. The host then
+# The guid adbd hands to hosts that pair with it: lepton-<machine id>. The host then
 # auto-connects to every _adb-tls-connect._tcp instance whose name starts with it, i.e. to
 # all contexts on this machine, which share the keys of the paired hosts.
 function adb_guid()
 {
-    print "android-$(lepton_machine_id)"
+    print "lepton-$(lepton_machine_id)"
 }
 
 # Faster alternative to invoking $(basename foo)
